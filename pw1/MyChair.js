@@ -6,7 +6,7 @@ class MyChair extends THREE.Object3D {
 
         // Seat
         const seatGeometry = new THREE.BoxGeometry(seatWidth, seatHeight, seatDepth);
-        const seatMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const seatMaterial = new THREE.MeshPhongMaterial({ color: 0x333333 });
         const seatMesh = new THREE.Mesh(seatGeometry, seatMaterial);
         seatMesh.position.y = legHeight;
         this.add(seatMesh);

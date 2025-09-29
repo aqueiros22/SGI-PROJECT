@@ -15,7 +15,7 @@ class MyTable extends THREE.Object3D {
 
         // Tampo da mesa
         const tabletopGeometry = new THREE.BoxGeometry(width, thickness, depth);
-        const tabletopMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+        const tabletopMaterial = new THREE.MeshPhongMaterial({ color: 0x8B4513 });
         const tabletopMesh = new THREE.Mesh(tabletopGeometry, tabletopMaterial);
         tabletopMesh.position.set(0, height, 0);
         this.add(tabletopMesh);
@@ -23,7 +23,7 @@ class MyTable extends THREE.Object3D {
         //Pernas da mesa
         const legHeight = height;
         const legGeometry = new THREE.CylinderGeometry(legRadius, legRadius, legHeight, 16);
-        const legMaterial = new THREE.MeshStandardMaterial({ color: 0x654321 });
+        const legMaterial = new THREE.MeshPhongMaterial({ color: 0x654321 });
 
         // posições das pernas nos cantos
         const xOffset = width / 2 - legRadius * 2;

@@ -32,7 +32,7 @@ class MyContents  {
             specular: this.specularPlaneColor, emissive: "#000000", shininess: this.planeShininess })
 
         //walls related attributes
-        this.wallMaterial = new THREE.MeshStandardMaterial({
+        this.wallMaterial = new THREE.MeshPhongMaterial({
         color: 0xffffff,
         });
         this.wallHeight = 5.0
