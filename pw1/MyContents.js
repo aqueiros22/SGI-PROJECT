@@ -35,7 +35,7 @@ class MyContents  {
         this.wallMaterial = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         });
-        this.wallHeight = 6.0
+        this.wallHeight = 5.0
         this.roomSize = 10.0
         this.wallMeshes = []
     }

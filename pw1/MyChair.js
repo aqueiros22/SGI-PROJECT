@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 class MyChair extends THREE.Object3D {
-    constructor(seatWidth = 1.5, seatDepth = 1.5, seatHeight = 0.3, legHeight = 1.2, backHeight = 1.5, backDepth = 0.2, legRadius = 0.1) {
+    constructor(seatWidth = 1.5, seatDepth = 1.5, seatHeight = 0.3, legHeight = 1.2, backHeight = 1.5   , backDepth = 0.2, legRadius = 0.1) {
         super();
 
         // Seat
