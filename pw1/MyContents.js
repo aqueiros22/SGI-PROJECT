@@ -1,5 +1,15 @@
 import * as THREE from 'three';
 import { MyAxis } from './MyAxis.js';
+import { MyCircle } from './geometries/MyCircle.js';
+import { MyBox } from './geometries/MyBox.js';
+import { MySphere } from './geometries/MySphere.js';
+import { MyCylinder } from './geometries/MyCylinder.js';
+import { MyCone } from './geometries/MyCone.js';
+import { MyPolyhedron } from './geometries/MyPolyhedron.js';
+import { MyTable } from './objects/MyTable.js';
+import { MyAquarium } from './objects/MyAquarium.js';
+import { MyOpenBook } from './objects/MyOpenBook.js';
+import { MyLamp } from './objects/MyLamp.js';
 
 /**
  *  This class contains the contents of out application
@@ -72,12 +82,75 @@ class MyContents  {
         this.buildBox()
         
         // Create a Plane Mesh with basic material
-        
         let plane = new THREE.PlaneGeometry( 10, 10 );
         this.planeMesh = new THREE.Mesh( plane, this.planeMaterial );
         this.planeMesh.rotation.x = -Math.PI / 2;
         this.planeMesh.position.y = -0;
         this.app.scene.add( this.planeMesh );
+
+        const wallMat = new THREE.MeshPhongMaterial({ color: 0xcccccc });
+        const mkWall = () => new THREE.Mesh(new THREE.PlaneGeometry(10, 4), wallMat);
+
+        const back = mkWall();  
+        back.position.set(0, 2, -5); 
+        this.app.scene.add(back);
+
+        const front = mkWall(); 
+        front.position.set(0, 2,  5); 
+        front.rotation.y = Math.PI; 
+        this.app.scene.add(front);
+
+        const left = mkWall();  
+        left.position.set(-5, 2, 0); 
+        left.rotation.y =  Math.PI/2; 
+        this.app.scene.add(left);
+
+        const right = mkWall(); 
+        right.position.set( 5, 2, 0); 
+        right.rotation.y = -Math.PI/2; 
+        this.app.scene.add(right);
+
+        const table = new MyTable();
+        this.app.scene.add(table);
+
+        const aquarium = new MyAquarium();
+        aquarium.position.set(-0.5, 1.061, 0.5); 
+        this.app.scene.add(aquarium);
+
+
+        const pBox = new MyBox().mesh; 
+        pBox.position.set(-3.0, 0.5, 0.0);  
+        this.app.scene.add(pBox);
+
+
+        const pSphere = new MySphere().mesh; 
+        pSphere.position.set( 3.0, 0.8, 0.0); 
+        this.app.scene.add(pSphere);
+
+        const pCylinder = new MyCylinder().mesh; 
+        pCylinder.position.set(0.0, 0.6, -3.0); 
+        this.app.scene.add(pCylinder);
+        
+        const pCone = new MyCone().mesh;     
+        pCone.position.set(0.0, 0.45,  3.0); 
+        this.app.scene.add(pCone);
+
+        const pPoly = new MyPolyhedron().mesh; 
+        pPoly.position.set(3.0, 0.8,  3.0); 
+        this.app.scene.add(pPoly);        
+
+        const pCircle = new MyCircle().mesh; 
+        pCircle.rotation.x = -Math.PI/2; 
+        pCircle.position.set(0, 0.01, 2.6); 
+        this.app.scene.add(pCircle);
+
+        const book = new MyOpenBook();    
+        book.position.set(0.95, 1.071, -0.45);
+        this.app.scene.add(book);
+
+        const lamp = new MyLamp();
+        lamp.position.set(1, 1.061, -0.1); 
+        this.app.scene.add(lamp);
     }
     
     /**
