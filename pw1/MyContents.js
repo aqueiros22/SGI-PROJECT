@@ -10,6 +10,7 @@ import { MyTable } from './objects/MyTable.js';
 import { MyAquarium } from './objects/MyAquarium.js';
 import { MyOpenBook } from './objects/MyOpenBook.js';
 import { MyLamp } from './objects/MyLamp.js';
+import { MyChair } from './objects/MyChair.js';
 
 /**
  *  This class contains the contents of out application
@@ -27,7 +28,7 @@ class MyContents  {
         // box related attributes
         this.boxMesh = null
         this.boxMeshSize = 1.0
-        this.boxEnabled = true
+        this.boxEnabled = false
         this.lastBoxEnabled = null
         this.boxDisplacement = new THREE.Vector3(0,2,0)
 
@@ -37,6 +38,14 @@ class MyContents  {
         this.planeShininess = 30
         this.planeMaterial = new THREE.MeshPhongMaterial({ color: this.diffusePlaneColor, 
             specular: this.specularPlaneColor, emissive: "#000000", shininess: this.planeShininess })
+
+        //walls related attributes
+        this.wallMaterial = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        });
+        this.wallHeight = 5.0
+        this.roomSize = 10.0
+        this.wallMeshes = []
     }
 
     /**
@@ -49,8 +58,55 @@ class MyContents  {
         // Create a Cube Mesh with basic material
         let box = new THREE.BoxGeometry(  this.boxMeshSize,  this.boxMeshSize,  this.boxMeshSize );
         this.boxMesh = new THREE.Mesh( box, boxMaterial );
-        this.boxMesh.rotation.x = -Math.PI / 2;
         this.boxMesh.position.y = this.boxDisplacement.y;
+        //this.boxMesh.rotation.x = -Math.PI / 6;
+        //this.boxMesh.rotation.x = -Math.PI / 6;
+        this.boxMesh.rotateX(-Math.PI / 6);
+        this.boxMesh.rotateX(-Math.PI / 6);
+        this.boxMesh.scale.set(3,2,1);
+    }
+
+    /** build 4 walls */
+    buildWalls() {
+        this.wallMeshes = [];
+
+        let halfRoom = this.roomSize / 2.0;
+
+        // Paredes frente e trás (largura = roomSize, altura = wallHeight)
+        let wallGeometryFB = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
+
+        // Frente
+        let wallMesh1 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
+        wallMesh1.position.set(0, this.wallHeight/2.0, -halfRoom);
+        wallMesh1.rotation.y = 0; // virado para dentro
+        this.app.scene.add(wallMesh1);
+        this.wallMeshes.push(wallMesh1);
+
+        // Trás
+        let wallMesh2 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
+        wallMesh2.position.set(0, this.wallHeight/2.0, halfRoom);
+        wallMesh2.rotation.y = Math.PI; // virar para dentro
+        this.app.scene.add(wallMesh2);
+        this.wallMeshes.push(wallMesh2);
+
+        // Paredes esquerda e direita (largura = roomSize, altura = wallHeight)
+        let wallGeometryLR = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
+
+        // Esquerda
+        let wallMesh3 = new THREE.Mesh(wallGeometryLR, this.wallMaterial);
+        wallMesh3.position.set(-halfRoom, this.wallHeight/2.0, 0);
+        wallMesh3.rotation.y = Math.PI / 2;
+        this.app.scene.add(wallMesh3);
+        this.wallMeshes.push(wallMesh3);
+
+        // Direita
+        let wallMesh4 = new THREE.Mesh(wallGeometryLR, this.wallMaterial);
+        wallMesh4.position.set(halfRoom, this.wallHeight/2.0, 0);
+        wallMesh4.rotation.y = -Math.PI / 2;
+        this.app.scene.add(wallMesh4);
+        this.wallMeshes.push(wallMesh4);
+
+        
     }
 
     /**
@@ -80,6 +136,8 @@ class MyContents  {
         this.app.scene.add( ambientLight );
 
         this.buildBox()
+
+        this.buildWalls()
         
         // Create a Plane Mesh with basic material
         let plane = new THREE.PlaneGeometry( 10, 10 );
