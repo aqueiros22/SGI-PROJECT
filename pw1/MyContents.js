@@ -39,9 +39,11 @@ class MyContents  {
         this.planeMaterial = new THREE.MeshPhongMaterial({ color: this.diffusePlaneColor, 
             specular: this.specularPlaneColor, emissive: "#000000", shininess: this.planeShininess })
 
-        //walls related attributes
+        // walls related attributes
         this.wallMaterial = new THREE.MeshPhongMaterial({
-        color: 0xffffff,
+            color: 0x808080,
+            specular: 0x222222,
+            shininess: 30
         });
         this.wallHeight = 5.0
         this.roomSize = 10.0
@@ -132,47 +134,47 @@ class MyContents  {
         // this.app.scene.add( pointLightHelper );
 
         // add an ambient light
-        const ambientLight = new THREE.AmbientLight( 0x444444);
-        this.app.scene.add( ambientLight );
+        const ambientLight = new THREE.AmbientLight( 0xffffff);
+        this.app.scene.add(ambientLight);
 
 
-        // const directionalLight = new THREE.DirectionalLight( 0xffffff, 15 );
-        // directionalLight.position.set(5, 10, 2);
-        // directionalLight.target.position.set(1, 0, 1);
+        const directionalLight = new THREE.DirectionalLight( 0xffffff, 4 );
+        directionalLight.position.set(5, 10, 2);
+        directionalLight.target.position.set(1, 0, 1);
 
-        // // adicionar o target à cena
-        // this.app.scene.add(directionalLight.target);
-        // // adicionar a luz à cena
-        // this.app.scene.add(directionalLight);
-        // // criar helper DEPOIS de definir o target
+        // adicionar o target à cena
+        this.app.scene.add(directionalLight.target);
+        // adicionar a luz à cena
+        this.app.scene.add(directionalLight);
+        // criar helper DEPOIS de definir o target
         // const helper = new THREE.DirectionalLightHelper(directionalLight, 15);
         // this.app.scene.add(helper);
 
         // criar spotlight
-        this.spotLight = new THREE.SpotLight(
-            0xffffff,        // cor: branco
-            15,              // intensidade
-            14,              // distância limite
-            THREE.MathUtils.degToRad(20), // ângulo em radianos
-            0,               // penumbra
-            0                // decay
-        );  
+        // this.spotLight = new THREE.SpotLight(
+        //     0xffffff,        // cor: branco
+        //     15,              // intensidade
+        //     14,              // distância limite
+        //     THREE.MathUtils.degToRad(20), // ângulo em radianos
+        //     0,               // penumbra
+        //     0                // decay
+        // );  
 
-        // posição da luz
-        this.spotLight.position.set(5, 10, 2);
+        // // posição da luz
+        // this.spotLight.position.set(5, 10, 2);
 
-        // definir target
-        this.spotLight.target.position.set(1, 0, 1);
-        this.app.scene.add(this.spotLight.target);
+        // // definir target
+        // this.spotLight.target.position.set(1, 0, 1);
+        // this.app.scene.add(this.spotLight.target);
 
-        // adicionar luz à cena
-        this.app.scene.add(this.spotLight);
+        // // adicionar luz à cena
+        // this.app.scene.add(this.spotLight);
 
-        // criar helper (depois de definir target)
-        this.spotHelper = new THREE.SpotLightHelper(this.spotLight);
-        this.app.scene.add(this.spotHelper);
+        // // criar helper (depois de definir target)
+        // this.spotHelper = new THREE.SpotLightHelper(this.spotLight);
+        // this.app.scene.add(this.spotHelper);
 
-
+       
 
 
         this.buildBox()
@@ -186,30 +188,12 @@ class MyContents  {
         this.planeMesh.position.y = -0;
         this.app.scene.add( this.planeMesh );
 
-        const wallMat = new THREE.MeshPhongMaterial({ color: 0xcccccc });
-        const mkWall = () => new THREE.Mesh(new THREE.PlaneGeometry(10, 4), wallMat);
-
-        const back = mkWall();  
-        back.position.set(0, 2, -5); 
-        this.app.scene.add(back);
-
-        const front = mkWall(); 
-        front.position.set(0, 2,  5); 
-        front.rotation.y = Math.PI; 
-        this.app.scene.add(front);
-
-        const left = mkWall();  
-        left.position.set(-5, 2, 0); 
-        left.rotation.y =  Math.PI/2; 
-        this.app.scene.add(left);
-
-        const right = mkWall(); 
-        right.position.set( 5, 2, 0); 
-        right.rotation.y = -Math.PI/2; 
-        this.app.scene.add(right);
-
         const table = new MyTable();
         this.app.scene.add(table);
+
+        const chair = new MyChair();
+        chair.position.set(0.95, 0, -0.9);
+        this.app.scene.add(chair);
 
         const aquarium = new MyAquarium();
         aquarium.position.set(-0.5, 1.061, 0.5); 
@@ -247,7 +231,7 @@ class MyContents  {
         this.app.scene.add(book);
 
         const lamp = new MyLamp();
-        lamp.position.set(1, 1.061, -0.1); 
+        lamp.position.set(1, 1.061, 0.1); 
         this.app.scene.add(lamp);
     }
     

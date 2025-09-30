@@ -14,7 +14,13 @@ class MyTable extends THREE.Object3D {
     // one leg helper
     const makeLeg = (x, z) => {
       const legGeom = new THREE.CylinderGeometry(0.07, 0.07, 1.0, 16);
-      const legMat  = new THREE.MeshPhongMaterial({ color: 0xffffff });
+      // Phong material with strong specular highlights for the legs
+      const legMat  = new THREE.MeshPhongMaterial({
+        color: 0xffffff,
+        specular: 0xffffff,
+        emissive: 0x000000,
+        shininess: 120
+      });
       const leg = new THREE.Mesh(legGeom, legMat);
       leg.position.set(x, 0.5, z);
       return leg;

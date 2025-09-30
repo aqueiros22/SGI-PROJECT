@@ -5,10 +5,10 @@ class MyLamp extends THREE.Object3D {
     super();
 
     // sizes
-    const baseR = 0.10, baseH = 0.04;
-    const stemR = 0.03, stemH = 0.22;
-    const shadeR = 0.2, shadeH = 0.18;
-    const bulbR = 0.05;
+    const baseR = 0.20, baseH = 0.08;
+    const stemR = 0.06, stemH = 0.44;
+    const shadeR = 0.4, shadeH = 0.36;
+    const bulbR = 0.1;
 
     // materials
     const baseMat  = new THREE.MeshPhongMaterial({ color: 0x444444 });
