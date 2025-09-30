@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 import { MyAxis } from './MyAxis.js';
+import { MyCircle } from './geometries/MyCircle.js';
+import { MyBox } from './geometries/MyBox.js';
+import { MySphere } from './geometries/MySphere.js';
+import { MyCylinder } from './geometries/MyCylinder.js';
+import { MyCone } from './geometries/MyCone.js';
+import { MyPolyhedron } from './geometries/MyPolyhedron.js';
+import { MyTable } from './objects/MyTable.js';
+import { MyAquarium } from './objects/MyAquarium.js';
+import { MyOpenBook } from './objects/MyOpenBook.js';
+import { MyLamp } from './objects/MyLamp.js';
+import { MyChair } from './objects/MyChair.js';
 
 /**
  *  This class contains the contents of out application
@@ -17,16 +28,33 @@ class MyContents  {
         // box related attributes
         this.boxMesh = null
         this.boxMeshSize = 1.0
-        this.boxEnabled = true
+        this.boxEnabled = false
         this.lastBoxEnabled = null
         this.boxDisplacement = new THREE.Vector3(0,2,0)
 
         // plane related attributes
-        this.diffusePlaneColor = "#00ffff"
+        this.diffusePlaneColor = "#ffffff"
         this.specularPlaneColor = "#777777"
         this.planeShininess = 30
         this.planeMaterial = new THREE.MeshPhongMaterial({ color: this.diffusePlaneColor, 
             specular: this.specularPlaneColor, emissive: "#000000", shininess: this.planeShininess })
+
+        const floorTexture = new THREE.TextureLoader().load('textures/floor.png');
+        floorTexture.wrapS = THREE.RepeatWrapping;
+        floorTexture.wrapT = THREE.RepeatWrapping;
+        floorTexture.repeat.set(4, 4);
+        this.planeMaterial.map = floorTexture;
+
+        //walls related attributes
+        this.wallMaterial = new THREE.MeshPhongMaterial({
+            color: 0x808080,
+            specular: 0x222222,
+            shininess: 30
+        });
+        this.wallHeight = 5.0
+        this.roomSize = 10.0
+        this.wallMeshes = []
+        this.wrapMode = 'ClampToEdge'
     }
 
     /**
@@ -34,13 +62,80 @@ class MyContents  {
      */
     buildBox() {    
         let boxMaterial = new THREE.MeshPhongMaterial({ color: "#ffff77", 
-        specular: "#000000", emissive: "#000000", shininess: 90 })
+        specular: "#ffffff", emissive: "#ffffff", shininess: 90 })
 
         // Create a Cube Mesh with basic material
         let box = new THREE.BoxGeometry(  this.boxMeshSize,  this.boxMeshSize,  this.boxMeshSize );
         this.boxMesh = new THREE.Mesh( box, boxMaterial );
-        this.boxMesh.rotation.x = -Math.PI / 2;
         this.boxMesh.position.y = this.boxDisplacement.y;
+        //this.boxMesh.rotation.x = -Math.PI / 6;
+        //this.boxMesh.rotation.x = -Math.PI / 6;
+        this.boxMesh.rotateX(-Math.PI / 6);
+        this.boxMesh.rotateX(-Math.PI / 6);
+        this.boxMesh.scale.set(3,2,1);
+    }
+
+    /** build 4 walls */
+    buildWalls() {
+        this.wallMeshes = [];
+
+        let halfRoom = this.roomSize / 2.0;
+
+        // Paredes frente e trás (largura = roomSize, altura = wallHeight)
+        let wallGeometryFB = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
+
+        // Frente
+        let wallMesh1 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
+        wallMesh1.position.set(0, this.wallHeight/2.0, -halfRoom);
+        wallMesh1.rotation.y = 0; // virado para dentro
+
+        const frontTexture = new THREE.TextureLoader().load('textures/window.jpg');
+        if (this.wrapMode === 'Repeat') {
+            frontTexture.wrapS = THREE.RepeatWrapping;
+            frontTexture.wrapT = THREE.RepeatWrapping;
+            frontTexture.repeat.set(4, 2);
+            frontTexture.offset.set(-2, -0.5);
+        }
+        else if (this.wrapMode === 'ClampToEdge') {          
+            frontTexture.wrapS = THREE.ClampToEdgeWrapping;
+            frontTexture.wrapT = THREE.ClampToEdgeWrapping;
+            frontTexture.repeat.set(5, 2);
+            frontTexture.offset.set(-2, -0.5);
+        }
+       let frontMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, map: frontTexture });
+        wallMesh1.material = frontMaterial;
+        wallMesh1.material.map = frontTexture;
+
+        this.app.scene.add(wallMesh1);
+        this.wallMeshes.push(wallMesh1);
+
+
+
+        // Trás
+        let wallMesh2 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
+        wallMesh2.position.set(0, this.wallHeight/2.0, halfRoom);
+        wallMesh2.rotation.y = Math.PI; // virar para dentro
+        this.app.scene.add(wallMesh2);
+        this.wallMeshes.push(wallMesh2);
+
+        // Paredes esquerda e direita (largura = roomSize, altura = wallHeight)
+        let wallGeometryLR = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
+
+        // Esquerda
+        let wallMesh3 = new THREE.Mesh(wallGeometryLR, this.wallMaterial);
+        wallMesh3.position.set(-halfRoom, this.wallHeight/2.0, 0);
+        wallMesh3.rotation.y = Math.PI / 2;
+        this.app.scene.add(wallMesh3);
+        this.wallMeshes.push(wallMesh3);
+
+        // Direita
+        let wallMesh4 = new THREE.Mesh(wallGeometryLR, this.wallMaterial);
+        wallMesh4.position.set(halfRoom, this.wallHeight/2.0, 0);
+        wallMesh4.rotation.y = -Math.PI / 2;
+        this.app.scene.add(wallMesh4);
+        this.wallMeshes.push(wallMesh4);
+
+        
     }
 
     /**
@@ -56,28 +151,130 @@ class MyContents  {
         }
 
         // add a point light on top of the model
-        const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
-        pointLight.position.set( 0, 20, 0 );
-        this.app.scene.add( pointLight );
+        // const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
+        // pointLight.position.set( 0, 20, 0 );
+        // this.app.scene.add( pointLight );
 
-        // add a point light helper for the previous point light
-        const sphereSize = 0.5;
-        const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
-        this.app.scene.add( pointLightHelper );
+        // // add a point light helper for the previous point light
+        // const sphereSize = 0.5;
+        // const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
+        // this.app.scene.add( pointLightHelper );
 
         // add an ambient light
-        const ambientLight = new THREE.AmbientLight( 0x555555 );
-        this.app.scene.add( ambientLight );
+        const ambientLight = new THREE.AmbientLight( 0xffffff);
+        this.app.scene.add(ambientLight);
+
+
+        const directionalLight = new THREE.DirectionalLight( 0xffffff, 4 );
+        directionalLight.position.set(5, 10, 2);
+        directionalLight.target.position.set(1, 0, 1);
+
+        // adicionar o target à cena
+        this.app.scene.add(directionalLight.target);
+        // adicionar a luz à cena
+        this.app.scene.add(directionalLight);
+        // criar helper DEPOIS de definir o target
+        // const helper = new THREE.DirectionalLightHelper(directionalLight, 15);
+        // this.app.scene.add(helper);
+
+        // criar spotlight
+        // this.spotLight = new THREE.SpotLight(
+        //     0xffffff,        // cor: branco
+        //     15,              // intensidade
+        //     14,              // distância limite
+        //     THREE.MathUtils.degToRad(20), // ângulo em radianos
+        //     0,               // penumbra
+        //     0                // decay
+        // );  
+
+        // // posição da luz
+        // this.spotLight.position.set(5, 10, 2);
+
+        // // definir target
+        // this.spotLight.target.position.set(1, 0, 1);
+        // this.app.scene.add(this.spotLight.target);
+
+        // // adicionar luz à cena
+        // this.app.scene.add(this.spotLight);
+
+        // // criar helper (depois de definir target)
+        // this.spotHelper = new THREE.SpotLightHelper(this.spotLight);
+        // this.app.scene.add(this.spotHelper);
+
+       
+
 
         this.buildBox()
+
+        this.buildWalls()
         
         // Create a Plane Mesh with basic material
-        
         let plane = new THREE.PlaneGeometry( 10, 10 );
         this.planeMesh = new THREE.Mesh( plane, this.planeMaterial );
         this.planeMesh.rotation.x = -Math.PI / 2;
         this.planeMesh.position.y = -0;
         this.app.scene.add( this.planeMesh );
+
+        const table = new MyTable();
+        this.app.scene.add(table);
+
+        const chair = new MyChair();
+        chair.position.set(0.95, 0, -0.9);
+        this.app.scene.add(chair);
+
+        const aquarium = new MyAquarium();
+        aquarium.position.set(-0.5, 1.061, 0.5); 
+        this.app.scene.add(aquarium);
+
+
+        const pBox = new MyBox().mesh; 
+        pBox.position.set(-3.0, 0.5, 0.0);  
+    
+        const pBoxTexture = new THREE.TextureLoader().load('textures/floor.png');
+        pBoxTexture.wrapS = THREE.MirroredRepeatWrapping;
+        pBoxTexture.wrapT = THREE.MirroredRepeatWrapping;
+        pBoxTexture.repeat.set(5, 5);
+        pBoxTexture.anisotropy = 16;
+
+        let pBoxMaterial = new THREE.MeshPhongMaterial({ 
+            color: "#808080", 
+            specular: "#ffffff", 
+            emissive: "#000000", 
+            shininess: 100,
+            map: pBoxTexture // assign texture here
+        });
+        pBox.material = pBoxMaterial;
+        this.app.scene.add(pBox);
+
+
+        const pSphere = new MySphere().mesh; 
+        pSphere.position.set( 3.0, 0.8, 0.0); 
+        this.app.scene.add(pSphere);
+
+        const pCylinder = new MyCylinder().mesh; 
+        pCylinder.position.set(0.0, 0.6, -3.0); 
+        this.app.scene.add(pCylinder);
+        
+        const pCone = new MyCone().mesh;     
+        pCone.position.set(0.0, 0.45,  3.0); 
+        this.app.scene.add(pCone);
+
+        const pPoly = new MyPolyhedron().mesh; 
+        pPoly.position.set(3.0, 0.8,  3.0); 
+        this.app.scene.add(pPoly);        
+
+        const pCircle = new MyCircle().mesh; 
+        pCircle.rotation.x = -Math.PI/2; 
+        pCircle.position.set(0, 0.01, 2.6); 
+        this.app.scene.add(pCircle);
+
+        const book = new MyOpenBook();    
+        book.position.set(0.95, 1.071, -0.45);
+        this.app.scene.add(book);
+
+        const lamp = new MyLamp();
+        lamp.position.set(1, 1.061, 0.1); 
+        this.app.scene.add(lamp);
     }
     
     /**
@@ -103,6 +300,11 @@ class MyContents  {
     updatePlaneShininess(value) {
         this.planeShininess = value
         this.planeMaterial.shininess = this.planeShininess
+    }
+
+    updateWallWrapMode(value) {
+        this.wrapMode = value;
+        this.buildWalls();
     }
     
     /**
