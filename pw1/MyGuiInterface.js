@@ -101,6 +101,10 @@ class MyGuiInterface  {
             spotFolder.open();
 
         }   
+        // adds a folder to the gui interface for the wall texture
+        const wallFolder = this.datgui.addFolder('Wall Texture')
+        wallFolder.add(this.app, 'wrapMode', ['Repeat', 'ClampToEdge']).name("wrap mode").onChange( (value) => { this.contents.updateWallWrapMode(value) } );
+        wallFolder.open()
     }
 }
 

@@ -33,13 +33,19 @@ class MyContents  {
         this.boxDisplacement = new THREE.Vector3(0,2,0)
 
         // plane related attributes
-        this.diffusePlaneColor = "#00ffff"
+        this.diffusePlaneColor = "#ffffff"
         this.specularPlaneColor = "#777777"
         this.planeShininess = 30
         this.planeMaterial = new THREE.MeshPhongMaterial({ color: this.diffusePlaneColor, 
             specular: this.specularPlaneColor, emissive: "#000000", shininess: this.planeShininess })
 
-        // walls related attributes
+        const floorTexture = new THREE.TextureLoader().load('textures/floor.png');
+        floorTexture.wrapS = THREE.RepeatWrapping;
+        floorTexture.wrapT = THREE.RepeatWrapping;
+        floorTexture.repeat.set(4, 4);
+        this.planeMaterial.map = floorTexture;
+
+        //walls related attributes
         this.wallMaterial = new THREE.MeshPhongMaterial({
             color: 0x808080,
             specular: 0x222222,
@@ -48,6 +54,7 @@ class MyContents  {
         this.wallHeight = 5.0
         this.roomSize = 10.0
         this.wallMeshes = []
+        this.wrapMode = 'ClampToEdge'
     }
 
     /**
@@ -55,7 +62,7 @@ class MyContents  {
      */
     buildBox() {    
         let boxMaterial = new THREE.MeshPhongMaterial({ color: "#ffff77", 
-        specular: "#000000", emissive: "#000000", shininess: 90 })
+        specular: "#ffffff", emissive: "#ffffff", shininess: 90 })
 
         // Create a Cube Mesh with basic material
         let box = new THREE.BoxGeometry(  this.boxMeshSize,  this.boxMeshSize,  this.boxMeshSize );
@@ -81,8 +88,28 @@ class MyContents  {
         let wallMesh1 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
         wallMesh1.position.set(0, this.wallHeight/2.0, -halfRoom);
         wallMesh1.rotation.y = 0; // virado para dentro
+
+        const frontTexture = new THREE.TextureLoader().load('textures/window.jpg');
+        if (this.wrapMode === 'Repeat') {
+            frontTexture.wrapS = THREE.RepeatWrapping;
+            frontTexture.wrapT = THREE.RepeatWrapping;
+            frontTexture.repeat.set(4, 2);
+            frontTexture.offset.set(-2, -0.5);
+        }
+        else if (this.wrapMode === 'ClampToEdge') {          
+            frontTexture.wrapS = THREE.ClampToEdgeWrapping;
+            frontTexture.wrapT = THREE.ClampToEdgeWrapping;
+            frontTexture.repeat.set(5, 2);
+            frontTexture.offset.set(-2, -0.5);
+        }
+       let frontMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, map: frontTexture });
+        wallMesh1.material = frontMaterial;
+        wallMesh1.material.map = frontTexture;
+
         this.app.scene.add(wallMesh1);
         this.wallMeshes.push(wallMesh1);
+
+
 
         // Trás
         let wallMesh2 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
@@ -202,6 +229,21 @@ class MyContents  {
 
         const pBox = new MyBox().mesh; 
         pBox.position.set(-3.0, 0.5, 0.0);  
+    
+        const pBoxTexture = new THREE.TextureLoader().load('textures/floor.png');
+        pBoxTexture.wrapS = THREE.MirroredRepeatWrapping;
+        pBoxTexture.wrapT = THREE.MirroredRepeatWrapping;
+        pBoxTexture.repeat.set(5, 5);
+        pBoxTexture.anisotropy = 16;
+
+        let pBoxMaterial = new THREE.MeshPhongMaterial({ 
+            color: "#808080", 
+            specular: "#ffffff", 
+            emissive: "#000000", 
+            shininess: 100,
+            map: pBoxTexture // assign texture here
+        });
+        pBox.material = pBoxMaterial;
         this.app.scene.add(pBox);
 
 
@@ -258,6 +300,11 @@ class MyContents  {
     updatePlaneShininess(value) {
         this.planeShininess = value
         this.planeMaterial.shininess = this.planeShininess
+    }
+
+    updateWallWrapMode(value) {
+        this.wrapMode = value;
+        this.buildWalls();
     }
     
     /**
