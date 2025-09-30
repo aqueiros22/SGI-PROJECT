@@ -54,7 +54,8 @@ class MyContents  {
         this.wallHeight = 5.0
         this.roomSize = 10.0
         this.wallMeshes = []
-        this.wrapMode = 'ClampToEdge'
+    this.wrapMode = 'ClampToEdge'
+    this.windowMesh = null
     }
 
     /**
@@ -77,7 +78,18 @@ class MyContents  {
 
     /** build 4 walls */
     buildWalls() {
+        // remove previous walls from scene if any
+        if (this.wallMeshes && this.wallMeshes.length) {
+            for (const wm of this.wallMeshes) {
+                this.app.scene.remove(wm);
+            }
+        }
         this.wallMeshes = [];
+        // remove previous window overlay if any
+        if (this.windowMesh) {
+            this.app.scene.remove(this.windowMesh);
+            this.windowMesh = null;
+        }
 
         let halfRoom = this.roomSize / 2.0;
 
@@ -89,25 +101,35 @@ class MyContents  {
         wallMesh1.position.set(0, this.wallHeight/2.0, -halfRoom);
         wallMesh1.rotation.y = 0; // virado para dentro
 
-        const frontTexture = new THREE.TextureLoader().load('textures/window.jpg');
-        if (this.wrapMode === 'Repeat') {
-            frontTexture.wrapS = THREE.RepeatWrapping;
-            frontTexture.wrapT = THREE.RepeatWrapping;
-            frontTexture.repeat.set(4, 2);
-            frontTexture.offset.set(-2, -0.5);
-        }
-        else if (this.wrapMode === 'ClampToEdge') {          
-            frontTexture.wrapS = THREE.ClampToEdgeWrapping;
-            frontTexture.wrapT = THREE.ClampToEdgeWrapping;
-            frontTexture.repeat.set(5, 2);
-            frontTexture.offset.set(-2, -0.5);
-        }
-       let frontMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, map: frontTexture });
-        wallMesh1.material = frontMaterial;
-        wallMesh1.material.map = frontTexture;
-
+        // keep front wall with the plain wall material
         this.app.scene.add(wallMesh1);
         this.wallMeshes.push(wallMesh1);
+
+        // add a centered window overlay as a smaller plane in front of the wall
+        const windowTex = new THREE.TextureLoader().load('textures/window.jpg');
+        if (this.wrapMode === 'Repeat') {
+            windowTex.wrapS = THREE.RepeatWrapping;
+            windowTex.wrapT = THREE.RepeatWrapping;
+            windowTex.repeat.set(4, 2);
+            windowTex.offset.set(-2, -1);
+        } else { // ClampToEdge
+            windowTex.wrapS = THREE.ClampToEdgeWrapping;
+            windowTex.wrapT = THREE.ClampToEdgeWrapping;
+            windowTex.repeat.set(1, 1);
+            windowTex.offset.set(0, 0);
+            windowTex.generateMipmaps = false;
+            windowTex.minFilter = THREE.LinearFilter;
+        }
+        windowTex.needsUpdate = true;
+
+        const windowWidth = this.roomSize * 0.3;
+        const windowHeight = this.wallHeight * 0.4;
+        const windowGeom = new THREE.PlaneGeometry(windowWidth, windowHeight);
+        const windowMat = new THREE.MeshPhongMaterial({ color: 0xffffff, map: windowTex, specular: 0x000000, shininess: 0, transparent: true });
+        const windowMesh = new THREE.Mesh(windowGeom, windowMat);
+        windowMesh.position.set(0, this.wallHeight * 0.5, -halfRoom + 0.001);
+        this.app.scene.add(windowMesh);
+        this.windowMesh = windowMesh;
 
 
 
