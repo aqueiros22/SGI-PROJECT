@@ -55,7 +55,6 @@ class MyContents  {
         this.roomSize = 10.0
         this.wallMeshes = []
     this.wrapMode = 'ClampToEdge'
-    this.windowMesh = null
     }
 
     /**
@@ -86,10 +85,7 @@ class MyContents  {
         }
         this.wallMeshes = [];
         // remove previous window overlay if any
-        if (this.windowMesh) {
-            this.app.scene.remove(this.windowMesh);
-            this.windowMesh = null;
-        }
+
 
         let halfRoom = this.roomSize / 2.0;
 
@@ -117,8 +113,6 @@ class MyContents  {
             windowTex.wrapT = THREE.ClampToEdgeWrapping;
             windowTex.repeat.set(1, 1);
             windowTex.offset.set(0, 0);
-            windowTex.generateMipmaps = false;
-            windowTex.minFilter = THREE.LinearFilter;
         }
         windowTex.needsUpdate = true;
 
