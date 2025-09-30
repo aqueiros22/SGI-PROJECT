@@ -57,6 +57,11 @@ class MyGuiInterface  {
         // note that we are using a property from the app 
         cameraFolder.add(this.app.activeCamera.position, 'x', 0, 10).name("x coord")
         cameraFolder.open()
+
+        // adds a folder to the gui interface for the wall texture
+        const wallFolder = this.datgui.addFolder('Wall Texture')
+        wallFolder.add(this.app, 'wrapMode', ['Repeat', 'ClampToEdge']).name("wrap mode").onChange( (value) => { this.contents.updateWallWrapMode(value) } );
+        wallFolder.open()
     }
 }
 
