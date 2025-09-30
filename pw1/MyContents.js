@@ -122,18 +122,58 @@ class MyContents  {
         }
 
         // add a point light on top of the model
-        const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
-        pointLight.position.set( 0, 20, 0 );
-        this.app.scene.add( pointLight );
+        // const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
+        // pointLight.position.set( 0, 20, 0 );
+        // this.app.scene.add( pointLight );
 
-        // add a point light helper for the previous point light
-        const sphereSize = 0.5;
-        const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
-        this.app.scene.add( pointLightHelper );
+        // // add a point light helper for the previous point light
+        // const sphereSize = 0.5;
+        // const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
+        // this.app.scene.add( pointLightHelper );
 
         // add an ambient light
-        const ambientLight = new THREE.AmbientLight( 0x555555);
+        const ambientLight = new THREE.AmbientLight( 0x444444);
         this.app.scene.add( ambientLight );
+
+
+        // const directionalLight = new THREE.DirectionalLight( 0xffffff, 15 );
+        // directionalLight.position.set(5, 10, 2);
+        // directionalLight.target.position.set(1, 0, 1);
+
+        // // adicionar o target à cena
+        // this.app.scene.add(directionalLight.target);
+        // // adicionar a luz à cena
+        // this.app.scene.add(directionalLight);
+        // // criar helper DEPOIS de definir o target
+        // const helper = new THREE.DirectionalLightHelper(directionalLight, 15);
+        // this.app.scene.add(helper);
+
+        // criar spotlight
+        this.spotLight = new THREE.SpotLight(
+            0xffffff,        // cor: branco
+            15,              // intensidade
+            14,              // distância limite
+            THREE.MathUtils.degToRad(20), // ângulo em radianos
+            0,               // penumbra
+            0                // decay
+        );  
+
+        // posição da luz
+        this.spotLight.position.set(5, 10, 2);
+
+        // definir target
+        this.spotLight.target.position.set(1, 0, 1);
+        this.app.scene.add(this.spotLight.target);
+
+        // adicionar luz à cena
+        this.app.scene.add(this.spotLight);
+
+        // criar helper (depois de definir target)
+        this.spotHelper = new THREE.SpotLightHelper(this.spotLight);
+        this.app.scene.add(this.spotHelper);
+
+
+
 
         this.buildBox()
 
