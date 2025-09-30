@@ -94,7 +94,7 @@ class MyContents  {
             frontTexture.wrapS = THREE.RepeatWrapping;
             frontTexture.wrapT = THREE.RepeatWrapping;
             frontTexture.repeat.set(4, 2);
-            frontTexture.offset.set(-2, -0.5);
+            frontTexture.offset.set(0.5, 0.5);
         }
         else if (this.wrapMode === 'ClampToEdge') {          
             frontTexture.wrapS = THREE.ClampToEdgeWrapping;
@@ -108,6 +108,7 @@ class MyContents  {
 
         this.app.scene.add(wallMesh1);
         this.wallMeshes.push(wallMesh1);
+        //frontTexture.rotation = Math.PI;
 
 
 
