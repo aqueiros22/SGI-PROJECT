@@ -107,7 +107,7 @@ class MyContents  {
             windowTex.wrapS = THREE.RepeatWrapping;
             windowTex.wrapT = THREE.RepeatWrapping;
             windowTex.repeat.set(4, 2);
-            windowTex.offset.set(-2, -1);
+            windowTex.offset.set(0, 0);
         } else { // ClampToEdge
             windowTex.wrapS = THREE.ClampToEdgeWrapping;
             windowTex.wrapT = THREE.ClampToEdgeWrapping;
