@@ -77,43 +77,123 @@ class MyContents  {
 
     /** build 4 walls */
     buildWalls() {
-        this.wallMeshes = [];
+      
 
         let halfRoom = this.roomSize / 2.0;
 
         // Paredes frente e trás (largura = roomSize, altura = wallHeight)
-        let wallGeometryFB = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
+        let wallGeometryB = new THREE.PlaneGeometry(this.roomSize, this.wallHeight);
 
-        // Frente
-        let wallMesh1 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
-        wallMesh1.position.set(0, this.wallHeight/2.0, -halfRoom);
-        wallMesh1.rotation.y = 0; // virado para dentro
+        // Frente (parede com grossura e abertura central)
+        let wallWidth = this.roomSize;
+        let wallThickness = 0.3;      
 
-        const frontTexture = new THREE.TextureLoader().load('textures/window.jpg');
-        if (this.wrapMode === 'Repeat') {
-            frontTexture.wrapS = THREE.RepeatWrapping;
-            frontTexture.wrapT = THREE.RepeatWrapping;
-            frontTexture.repeat.set(4, 2);
-            frontTexture.offset.set(0.5, 0.5);
+        let windowWidth = 4;
+        let windowHeight = 3;
+        let windowBottom = 1.2;
+
+        windowWidth = Math.min(windowWidth, wallWidth - 0.2);
+        windowHeight = Math.min(windowHeight, this.wallHeight - 0.2);
+        if (windowBottom + windowHeight > this.wallHeight) {
+            windowBottom = Math.max(0.1, this.wallHeight - windowHeight - 0.1);
         }
-        else if (this.wrapMode === 'ClampToEdge') {          
-            frontTexture.wrapS = THREE.ClampToEdgeWrapping;
-            frontTexture.wrapT = THREE.ClampToEdgeWrapping;
-            frontTexture.repeat.set(5, 2);
-            frontTexture.offset.set(-2, -0.5);
-        }
-       let frontMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, map: frontTexture });
-        wallMesh1.material = frontMaterial;
-        wallMesh1.material.map = frontTexture;
 
-        this.app.scene.add(wallMesh1);
-        this.wallMeshes.push(wallMesh1);
-        //frontTexture.rotation = Math.PI;
+        // Topo da parede
+        let topHeight = this.wallHeight - (windowHeight + windowBottom);
+        let wallTop = new THREE.Mesh(
+        new THREE.BoxGeometry(wallWidth, topHeight, wallThickness),
+        this.wallMaterial
+        );
+        wallTop.position.set(0, this.wallHeight - topHeight / 2, -halfRoom);
+        this.app.scene.add(wallTop);
+        this.wallMeshes.push(wallTop);
 
+        // Base da parede
+        let wallBottom = new THREE.Mesh(
+        new THREE.BoxGeometry(wallWidth, windowBottom, wallThickness),
+        this.wallMaterial
+        );
+        wallBottom.position.set(0, windowBottom / 2, -halfRoom);
+        this.app.scene.add(wallBottom);
+        this.wallMeshes.push(wallBottom);
 
+        // Lado esquerdo/direito da janela
+        let sideWidth = Math.max(0.01, (wallWidth - windowWidth) / 2);
+        let wallLeft = new THREE.Mesh(
+        new THREE.BoxGeometry(sideWidth, windowHeight, wallThickness),
+        this.wallMaterial
+        );
+        wallLeft.position.set(- (windowWidth/2 + sideWidth/2), windowBottom + windowHeight/2, -halfRoom);
+        this.app.scene.add(wallLeft);
+        this.wallMeshes.push(wallLeft);
+
+        // Lado direito da janela
+        let wallRight = new THREE.Mesh(
+        new THREE.BoxGeometry(sideWidth, windowHeight, wallThickness),
+        this.wallMaterial
+        );
+        wallRight.position.set(windowWidth/2 + sideWidth/2, windowBottom + windowHeight/2, -halfRoom);
+        this.app.scene.add(wallRight);
+        this.wallMeshes.push(wallRight);
+
+        // Moldura da janela
+        const woodTex = new THREE.TextureLoader().load('textures/carvalho.jpeg');
+        woodTex.wrapS = THREE.RepeatWrapping;
+        woodTex.wrapT = THREE.RepeatWrapping;
+        woodTex.repeat.set(2, 2); // repetir um pouco para não esticar
+        const frameMat = new THREE.MeshPhongMaterial({ map: woodTex, color: 0xffffff });
+        const frameDepth = wallThickness; // atravessa a espessura da parede
+        const frameWidth = 0.1; // espessura da moldura/travessas
+        const windowCenterY = windowBottom + windowHeight / 2;
+
+        // Perímetro da moldura (dentro do vão)
+        const stileGeom = new THREE.BoxGeometry(frameWidth, windowHeight, frameDepth);
+        const railGeom  = new THREE.BoxGeometry(windowWidth, frameWidth, frameDepth);
+
+        const leftStile = new THREE.Mesh(stileGeom, frameMat);
+        leftStile.position.set(-windowWidth / 2 + frameWidth / 2, windowCenterY, -halfRoom);
+        this.app.scene.add(leftStile); this.wallMeshes.push(leftStile);
+
+        const rightStile = new THREE.Mesh(stileGeom, frameMat);
+        rightStile.position.set( windowWidth / 2 - frameWidth / 2, windowCenterY, -halfRoom);
+        this.app.scene.add(rightStile); this.wallMeshes.push(rightStile);
+
+        const topRail = new THREE.Mesh(railGeom, frameMat);
+        topRail.position.set(0, windowBottom + windowHeight - frameWidth / 2, -halfRoom);
+        this.app.scene.add(topRail); this.wallMeshes.push(topRail);
+
+        const bottomRail = new THREE.Mesh(railGeom, frameMat);
+        bottomRail.position.set(0, windowBottom + frameWidth / 2, -halfRoom);
+        this.app.scene.add(bottomRail); this.wallMeshes.push(bottomRail);
+
+        // Travessas cruzadas (uma vertical e outra horizontal) ao centro
+        const mullionV = new THREE.Mesh(stileGeom, frameMat);
+        mullionV.position.set(0, windowCenterY, -halfRoom);
+        this.app.scene.add(mullionV); this.wallMeshes.push(mullionV);
+
+        const mullionH = new THREE.Mesh(railGeom, frameMat);
+        mullionH.position.set(0, windowCenterY, -halfRoom);
+        this.app.scene.add(mullionH); this.wallMeshes.push(mullionH);
+
+        // Plano de paisagem do tamanho da abertura e colado atrás da parede
+        const backdropZ = -halfRoom - wallThickness / 2 - 0.001; // imediatamente atrás da face exterior
+        const landscapeTex = new THREE.TextureLoader().load('textures/forest.jpeg');
+        landscapeTex.wrapS = THREE.RepeatWrapping;
+        landscapeTex.wrapT = THREE.RepeatWrapping;
+        landscapeTex.repeat.set(2, 2);
+
+        const landscapeMat = new THREE.MeshPhongMaterial({ color: 0xffffff, map: landscapeTex }); 
+        // interior livre da moldura
+        const openW = Math.max(0.01, windowWidth - 2 * frameWidth);
+        const openH = Math.max(0.01, windowHeight - 2 * frameWidth);
+        const landscapeGeom = new THREE.PlaneGeometry(openW, openH);
+        const landscapePlane = new THREE.Mesh(landscapeGeom, landscapeMat);
+        landscapePlane.position.set(0, windowCenterY, backdropZ);
+        this.app.scene.add(landscapePlane);
+        this.wallMeshes.push(landscapePlane);
 
         // Trás
-        let wallMesh2 = new THREE.Mesh(wallGeometryFB, this.wallMaterial);
+        let wallMesh2 = new THREE.Mesh(wallGeometryB, this.wallMaterial);
         wallMesh2.position.set(0, this.wallHeight/2.0, halfRoom);
         wallMesh2.rotation.y = Math.PI; // virar para dentro
         this.app.scene.add(wallMesh2);
