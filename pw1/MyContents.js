@@ -216,7 +216,53 @@ class MyContents  {
         this.app.scene.add(wallMesh4);
         this.wallMeshes.push(wallMesh4);
 
-        
+        // --- QUADROS NA PAREDE ESQUERDA ---
+
+        // Valores para os tamanhos dos quadros e molduras
+        const quadroAltura = 1.5;
+        const quadroLargura = 2.0;
+        const molduraEspessura = 0.12;
+        const molduraLargura = 2.12;
+        const molduraAltura = 1.58;
+
+        // Carregar a textura da madeira para a moldura (fora da função, para não carregar várias vezes)
+        const molduraTex = new THREE.TextureLoader().load('textures/carvalho.jpeg');
+        molduraTex.wrapS = THREE.RepeatWrapping;
+        molduraTex.wrapT = THREE.RepeatWrapping;
+        molduraTex.repeat.set(1, 1);
+
+        // Função utilitária para criar moldura com respetivo quadro
+        function criarQuadroComMoldura(texturePath, quadroX, quadroY, quadroZ) {
+            // Moldura
+            const molduraGeom = new THREE.BoxGeometry(molduraEspessura, molduraAltura, molduraLargura);
+            const molduraMat = new THREE.MeshPhongMaterial({ map: molduraTex, color: 0xffffff });
+            const molduraMesh = new THREE.Mesh(molduraGeom, molduraMat);
+            molduraMesh.position.set(quadroX, quadroY, quadroZ);
+            this.app.scene.add(molduraMesh);
+            this.wallMeshes.push(molduraMesh);
+
+            // Quadro
+            const quadroGeom = new THREE.PlaneGeometry(quadroLargura, quadroAltura);
+            const quadroTex = new THREE.TextureLoader().load(texturePath);
+            quadroTex.wrapS = THREE.ClampToEdgeWrapping;
+            quadroTex.wrapT = THREE.ClampToEdgeWrapping;
+            const quadroMat = new THREE.MeshPhongMaterial({ map: quadroTex, color: 0xffffff });
+            const quadroMesh = new THREE.Mesh(quadroGeom, quadroMat);
+            quadroMesh.position.set(
+                quadroX + molduraEspessura / 2 + 0.01, // um pouco à frente da moldura
+                quadroY,
+                quadroZ
+            );
+            quadroMesh.rotation.y = Math.PI / 2;
+            this.app.scene.add(quadroMesh);
+            this.wallMeshes.push(quadroMesh);
+        }
+
+        // Primeiro quadro
+        criarQuadroComMoldura.call(this, 'textures/quadro_1.png', -halfRoom + molduraEspessura / 2 + 0.001, 2.5, -2);
+
+        // Segundo quadro ao lado do primeiro
+        criarQuadroComMoldura.call(this, 'textures/quadro_2.png', -halfRoom + molduraEspessura / 2 + 0.001, 2.5, 2);
     }
 
     /**
@@ -297,20 +343,17 @@ class MyContents  {
         this.app.scene.add( this.planeMesh );
 
         const table = new MyTable();
-        // Load the wood texture
         const woodTexture = new THREE.TextureLoader().load('textures/wood.jpg');
         woodTexture.wrapS = THREE.RepeatWrapping;
         woodTexture.wrapT = THREE.RepeatWrapping;
         woodTexture.repeat.set(1, 1);
 
-        // Assign the texture to the table's material
-        // If your table exposes a mesh property:
         if (table.mesh && table.mesh.material) {
             table.mesh.material.map = woodTexture;
             table.mesh.material.needsUpdate = true;
         }
 
-        // If your table is a group or Object3D with multiple meshes, apply to all children:
+        // Applying wood texture to all table parts
         if (table.children) {
             table.traverse((child) => {
                 if (child.isMesh && child.material) {
