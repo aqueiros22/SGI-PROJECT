@@ -216,22 +216,20 @@ class MyContents  {
         this.app.scene.add(wallMesh4);
         this.wallMeshes.push(wallMesh4);
 
-        // --- QUADROS NA PAREDE ESQUERDA ---
-
-        // Valores para os tamanhos dos quadros e molduras
+        // Valores auxiliares para os tamanhos dos quadros e molduras
         const quadroAltura = 1.5;
         const quadroLargura = 2.0;
         const molduraEspessura = 0.12;
         const molduraLargura = 2.12;
         const molduraAltura = 1.58;
 
-        // Carregar a textura da madeira para a moldura (fora da função, para não carregar várias vezes)
+        // Carregar a textura da madeira para a moldura
         const molduraTex = new THREE.TextureLoader().load('textures/carvalho.jpeg');
         molduraTex.wrapS = THREE.RepeatWrapping;
         molduraTex.wrapT = THREE.RepeatWrapping;
         molduraTex.repeat.set(1, 1);
 
-        // Função utilitária para criar moldura com respetivo quadro
+        // Função para criar moldura com respetivo quadro
         function criarQuadroComMoldura(texturePath, quadroX, quadroY, quadroZ) {
             // Moldura
             const molduraGeom = new THREE.BoxGeometry(molduraEspessura, molduraAltura, molduraLargura);
@@ -258,10 +256,7 @@ class MyContents  {
             this.wallMeshes.push(quadroMesh);
         }
 
-        // Primeiro quadro
         criarQuadroComMoldura.call(this, 'textures/quadro_1.png', -halfRoom + molduraEspessura / 2 + 0.001, 2.5, -2);
-
-        // Segundo quadro ao lado do primeiro
         criarQuadroComMoldura.call(this, 'textures/quadro_2.png', -halfRoom + molduraEspessura / 2 + 0.001, 2.5, 2);
     }
 
