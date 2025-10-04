@@ -217,6 +217,28 @@ class MyContents  {
         this.app.scene.add( this.planeMesh );
 
         const table = new MyTable();
+        // Load the wood texture
+        const woodTexture = new THREE.TextureLoader().load('textures/wood.jpg');
+        woodTexture.wrapS = THREE.RepeatWrapping;
+        woodTexture.wrapT = THREE.RepeatWrapping;
+        woodTexture.repeat.set(1, 1);
+
+        // Assign the texture to the table's material
+        // If your table exposes a mesh property:
+        if (table.mesh && table.mesh.material) {
+            table.mesh.material.map = woodTexture;
+            table.mesh.material.needsUpdate = true;
+        }
+
+        // If your table is a group or Object3D with multiple meshes, apply to all children:
+        if (table.children) {
+            table.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    child.material.map = woodTexture;
+                    child.material.needsUpdate = true;
+                }
+            });
+        }
         this.app.scene.add(table);
 
         const chair = new MyChair();
