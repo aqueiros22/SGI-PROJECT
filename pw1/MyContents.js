@@ -11,6 +11,7 @@ import { MyAquarium } from './objects/MyAquarium.js';
 import { MyOpenBook } from './objects/MyOpenBook.js';
 import { MyLamp } from './objects/MyLamp.js';
 import { MyChair } from './objects/MyChair.js';
+import { MyVase } from './objects/MyVase.js';
 
 /**
  *  This class contains the contents of out application
@@ -182,19 +183,19 @@ class MyContents  {
         this.app.scene.add(mullionH); this.wallMeshes.push(mullionH);
 
         // Plano de paisagem do tamanho da abertura e colado atrás da parede
-        const backdropZ = -halfRoom - wallThickness / 2 - 0.001; // imediatamente atrás da face exterior
+        const backdropZ = -halfRoom - wallThickness / 2 - 6; // imediatamente atrás da face exterior
         const landscapeTex = new THREE.TextureLoader().load('textures/forest.jpeg');
         landscapeTex.wrapS = THREE.RepeatWrapping;
         landscapeTex.wrapT = THREE.RepeatWrapping;
-        landscapeTex.repeat.set(2, 2);
+        landscapeTex.repeat.set(1, 1);
 
         const landscapeMat = new THREE.MeshPhongMaterial({ color: 0xffffff, map: landscapeTex }); 
         // interior livre da moldura
         const openW = Math.max(0.01, windowWidth - 2 * frameWidth);
         const openH = Math.max(0.01, windowHeight - 2 * frameWidth);
-        const landscapeGeom = new THREE.PlaneGeometry(openW, openH);
+        const landscapeGeom = new THREE.PlaneGeometry(openW*10, openH*6);
         const landscapePlane = new THREE.Mesh(landscapeGeom, landscapeMat);
-        landscapePlane.position.set(0, windowCenterY, backdropZ);
+        landscapePlane.position.set(0, windowCenterY + 2, backdropZ);
         this.app.scene.add(landscapePlane);
         this.wallMeshes.push(landscapePlane);
 
@@ -365,6 +366,7 @@ class MyContents  {
         }
         this.app.scene.add(table);
 
+
         const chair = new MyChair();
         chair.position.set(0.95, 0, -0.9);
 
@@ -437,9 +439,18 @@ class MyContents  {
         pPoly.position.set(3.0, 0.8,  3.0); 
         this.app.scene.add(pPoly);        
 
-        const pCircle = new MyCircle().mesh; 
-        pCircle.rotation.x = -Math.PI/2; 
-        pCircle.position.set(0, 0.01, 2.6); 
+        const pCircle = new MyCircle().mesh;
+        // aplicar textura de 'carpete' ao círculo
+        const carpetTex = new THREE.TextureLoader().load('textures/fabric.jpeg');
+        carpetTex.wrapS = THREE.RepeatWrapping;
+        carpetTex.wrapT = THREE.RepeatWrapping;
+        carpetTex.repeat.set(4, 4);
+        const carpetMat = new THREE.MeshPhongMaterial({ map: carpetTex, color: 0xffffff });
+        // substituir o material do mesh do círculo
+        pCircle.material = carpetMat;
+        pCircle.material.needsUpdate = true;
+        pCircle.rotation.x = -Math.PI/2;
+        pCircle.position.set(0, 0.01, 2.6);
         this.app.scene.add(pCircle);
 
         const book = new MyOpenBook();    
@@ -449,6 +460,10 @@ class MyContents  {
         const lamp = new MyLamp();
         lamp.position.set(1, 1.061, 0.1); 
         this.app.scene.add(lamp);
+
+        const floorVase = new MyVase();
+        floorVase.position.set(-4.6, 0, -4.4);
+        this.app.scene.add(floorVase);
     }
     
     /**
