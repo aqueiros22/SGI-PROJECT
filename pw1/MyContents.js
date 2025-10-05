@@ -44,12 +44,18 @@ class MyContents  {
         floorTexture.wrapT = THREE.RepeatWrapping;
         floorTexture.repeat.set(4, 4);
         this.planeMaterial.map = floorTexture;
+        
+        const wallTexture = new THREE.TextureLoader().load('textures/beige_fabric.png');
+        wallTexture.wrapS = THREE.RepeatWrapping;
+        wallTexture.wrapT = THREE.RepeatWrapping;
+        wallTexture.repeat.set(3, 2);
 
         //walls related attributes
         this.wallMaterial = new THREE.MeshPhongMaterial({
-            color: 0x808080,
+            color: 0xffffff,
+            map: wallTexture,
             specular: 0x222222,
-            shininess: 30
+            shininess: 10
         });
         this.wallHeight = 5.0
         this.roomSize = 10.0
@@ -361,6 +367,33 @@ class MyContents  {
 
         const chair = new MyChair();
         chair.position.set(0.95, 0, -0.9);
+
+        const chairFabric = new THREE.TextureLoader().load('textures/fabric.png');
+        chairFabric.wrapS = THREE.RepeatWrapping;
+        chairFabric.wrapT = THREE.RepeatWrapping;
+        chairFabric.repeat.set(2, 2);
+
+        const chairMetal = new THREE.TextureLoader().load('textures/dark_metal.png');
+        chairMetal.wrapS = THREE.RepeatWrapping;
+        chairMetal.wrapT = THREE.RepeatWrapping;
+        chairMetal.repeat.set(1, 1);
+
+        chair.traverse((child) => {
+            if (child.isMesh && child.material) {
+                if (child.geometry && child.geometry.type === 'BoxGeometry') {
+                    child.material.map = chairFabric;
+                    child.material.color.set(0x000000);
+                    child.material.shininess = 10;
+                } else if (child.geometry && child.geometry.type === 'CylinderGeometry') {
+                    child.material.map = chairMetal;
+                    child.material.color.set(0xffffff);
+                    child.material.shininess = 60;
+                }
+                child.material.needsUpdate = true;
+            }
+            
+        });
+
         this.app.scene.add(chair);
 
         const aquarium = new MyAquarium();

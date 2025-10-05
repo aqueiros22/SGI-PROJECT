@@ -1,62 +1,166 @@
 import * as THREE from 'three';
-import { MyPolyhedron } from '../geometries/MyPolyhedron.js';
+import { MyFish } from './MyFish.js';
 
 class MyAquarium extends THREE.Object3D {
   constructor() {
     super();
 
-    const tankW = 1.2;   // width (x)
-    const tankD = 0.6;   // depth (z)
-    const tankH = 0.6;   // height (y)
+    // Tank dimensions
+    const tankWidth = 1.2;
+    const tankDepth = 0.6;
+    const tankHeight = 0.6;
 
-    // glass box -- very transparent gray
-    const glassGeom = new THREE.BoxGeometry(tankW, tankH, tankD);
-    const glassMat  = new THREE.MeshPhongMaterial({
-      color: 0x888888,
-      transparent: true,
-      opacity: 0.15,
-      side: THREE.DoubleSide
-    });
-    const glass = new THREE.Mesh(glassGeom, glassMat);
-    glass.position.y = tankH * 0.5; // bottom at y=0
-    this.add(glass);
+    const textureLoader = new THREE.TextureLoader();
 
-    const waterMargin = 0.04;                // small space from glass
-    const waterH = tankH * 0.70;             // water height - lower than the tank
-    const waterGeom = new THREE.BoxGeometry(
-      tankW - waterMargin * 2,
-      waterH,
-      tankD - waterMargin * 2
+    const metalTexture = textureLoader.load('textures/dark_metal.png');
+    metalTexture.wrapS = metalTexture.wrapT = THREE.RepeatWrapping;
+    metalTexture.repeat.set(2, 1);
+
+    const sandTexture = textureLoader.load('textures/sand.png');
+    sandTexture.wrapS = sandTexture.wrapT = THREE.RepeatWrapping;
+    sandTexture.repeat.set(1, 1);
+
+    // Glass tank
+    const glassMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(tankWidth, tankHeight, tankDepth),
+      new THREE.MeshPhongMaterial({
+        color: 0x99aabb,
+        transparent: true,
+        opacity: 0.15,
+        shininess: 100,
+        side: THREE.DoubleSide,
+      })
     );
-    const waterMat = new THREE.MeshPhongMaterial({
-      color: 0x3aa7ff,
-      transparent: true,
-      opacity: 0.45,
-      side: THREE.DoubleSide
-    });
-    const water = new THREE.Mesh(waterGeom, waterMat);
-    water.position.y = waterH * 0.5 + 0.02;  // small bottom clearance
-    this.add(water);
+    glassMesh.position.y = tankHeight * 0.5;
+    this.add(glassMesh);
 
-    const fishes = [];
-    const makeFish = (hex, pos) => {
-      const f = new MyPolyhedron().mesh;
-      f.material.color.set(hex);
-      f.scale.set(0.08, 0.08, 0.08); // tiny
-      f.position.set(pos.x, pos.y, pos.z);
-      fishes.push(f);
-      this.add(f);
+    // Top metal rim
+    const rimThickness = 0.02;
+    const rimHeightY = tankHeight - rimThickness / 2;
+    const rimMaterial = new THREE.MeshPhongMaterial({
+      map: metalTexture,
+      color: 0xffffff,
+      shininess: 80,
+    });
+
+    const rimFrontMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(tankWidth, rimThickness, rimThickness),
+      rimMaterial
+    );
+    rimFrontMesh.position.set(0, rimHeightY, tankDepth / 2 - rimThickness / 2);
+
+    const rimBackMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(tankWidth, rimThickness, rimThickness),
+      rimMaterial
+    );
+    rimBackMesh.position.set(0, rimHeightY, -tankDepth / 2 + rimThickness / 2);
+
+    const rimLeftMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(rimThickness, rimThickness, tankDepth),
+      rimMaterial
+    );
+    rimLeftMesh.position.set(-tankWidth / 2 + rimThickness / 2, rimHeightY, 0);
+
+    const rimRightMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(rimThickness, rimThickness, tankDepth),
+      rimMaterial
+    );
+    rimRightMesh.position.set(tankWidth / 2 - rimThickness / 2, rimHeightY, 0);
+
+    this.add(rimFrontMesh, rimBackMesh, rimLeftMesh, rimRightMesh);
+
+    // Sand bed
+    const interiorMargin = 0.04;
+    const sandHeight = 0.06;
+
+    const sandMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        tankWidth - 2 * interiorMargin,
+        sandHeight,
+        tankDepth - 2 * interiorMargin
+      ),
+      new THREE.MeshPhongMaterial({
+        color: 0xE6D8B6,
+        map: sandTexture,
+        shininess: 5,
+      })
+    );
+    sandMesh.position.y = sandHeight * 0.5 + 0.01;
+    this.add(sandMesh);
+
+    // Water volume
+    const waterHeight = tankHeight * 0.7;
+
+    const waterMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        tankWidth - 2 * interiorMargin,
+        waterHeight,
+        tankDepth - 2 * interiorMargin
+      ),
+      new THREE.MeshPhongMaterial({
+        color: 0x3aa7ff,
+        transparent: true,
+        opacity: 0.45,
+        shininess: 30,
+        side: THREE.DoubleSide,
+      })
+    );
+    waterMesh.position.y = sandHeight + waterHeight * 0.5 + 0.02;
+    this.add(waterMesh);
+
+    //  scaled to 1/5 of the base fish dimensions
+    const waterCenterY = waterMesh.position.y;
+    const swimHalfRangeX =
+      (tankWidth - 2 * interiorMargin) * 0.5 * 0.9; // inner margin to avoid walls
+    const swimHalfRangeZ =
+      (tankDepth - 2 * interiorMargin) * 0.5 * 0.9;
+    const swimHalfRangeY = (waterHeight * 0.5) * 0.7;
+
+    const fishScaleFactor = 0.2; // 1/5
+    const fishBaseDimensions = {
+      bodyLength: 0.45 * fishScaleFactor,
+      bodyHeight: 0.18 * fishScaleFactor,
+      bodyWidth: 0.14 * fishScaleFactor,
     };
 
-    const wX = (tankW - waterMargin * 2) * 0.45;
-    const wZ = (tankD - waterMargin * 2) * 0.45;
-    const wYc = water.position.y; // water center Y
-    const wY = (waterH * 0.35);    // spread around center
+    const fishColors = [
+      0x5cc0ff,
+      0xff6b6b,
+      0x58e38c,
+      0xffb347,
+      0x9b59b6,
+      0xffdd55,
+      0x66e0d0,
+    ];
 
-    makeFish(0xff5555, new THREE.Vector3(-wX *0.2, wYc - 0.15, -wZ *0.3)); // red
-    makeFish(0x55ff55, new THREE.Vector3( wX * 0.6, wYc - 0.05, -wZ * 0.2)); // green
-    makeFish(0x5555ff, new THREE.Vector3(-wX * 0.4, wYc + 0.02,  wZ * 0.4)); // blue
-    makeFish(0xffaa00, new THREE.Vector3( wX * 0.3, wYc + 0.02,  wZ * 0.2)); // orange
+    // [normX, normY, normZ, headingRadians]
+    const fishPlacementPresets = [
+      [-0.6, 0.10, -0.2, 0.2],
+      [0.45, -0.05, 0.15, 0.8],
+      [-0.15, 0.07, 0.25, -0.5],
+      [0.15, 0.02, -0.35, -1.1],
+      [0.55, 0.0, 0.3, 1.6],
+      [-0.4, -0.08, -0.3, 0.9],
+      [0.05, 0.04, 0.05, -0.3],
+    ];
+
+    for (let i = 0; i < 7; i++) {
+      const fish = new MyFish({
+        bodyLength: fishBaseDimensions.bodyLength,
+        bodyHeight: fishBaseDimensions.bodyHeight,
+        bodyWidth: fishBaseDimensions.bodyWidth,
+        bodyColor: fishColors[i],
+      });
+
+      const [normX, normY, normZ, headingRadians] = fishPlacementPresets[i];
+      fish.position.set(
+        normX * swimHalfRangeX,
+        waterCenterY + normY * swimHalfRangeY,
+        normZ * swimHalfRangeZ
+      );
+      fish.rotation.y = headingRadians;
+      this.add(fish);
+    }
   }
 }
 
