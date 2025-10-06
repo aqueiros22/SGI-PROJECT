@@ -12,7 +12,7 @@ import { MyOpenBook } from './objects/MyOpenBook.js';
 import { MyLamp } from './objects/MyLamp.js';
 import { MyChair } from './objects/MyChair.js';
 import { MyVase } from './objects/MyVase.js';
-import {MyFlowers} from './objects/MyFlowers.js';
+import { MyFlowers } from './objects/MyFlowers.js';
 
 /**
  *  This class contains the contents of out application

@@ -37,21 +37,21 @@ class MyFlowers extends THREE.Object3D {
                     alphaTest: 0.5, // corta pixéis quase transparentes para evitar bordas
                 });
 
-                for (let i = 0; i < 2; i++) {
+                   const startAngle = Math.PI / 6; // 45°
+                for (let i = 0; i < 4; i++) {
                     const geom = new THREE.PlaneGeometry(this.size.w, this.size.h);
                     const mesh = new THREE.Mesh(geom, material);
 
-                    // todos com o mesmo centro
+                    // manter todos os centros no mesmo ponto
                     mesh.position.set(0, 0, 0);
 
-                    // girar para formar a cruz: 0 e 90 graus (em radianos)
-                    mesh.rotation.y = i === 0 ? 0 : Math.PI / 2;
+                    // rotacionar em Y: 45°, 135°, 225°, 315°
+                    mesh.rotation.y = startAngle + i * (Math.PI / 2);
 
-                    // pequeno tilt vertical opcional para naturalidade
-                    mesh.rotation.x = (Math.random() - 0.5) * 0.12;
+                    // pequeno tilt vertical opcional (naturalidade)
+                    mesh.rotation.x = (Math.random() - 0.5) * 0.08;
 
-                    mesh.rotation.z =  Math.PI;
-
+                    mesh.rotation.z = Math.PI;
 
                     this.add(mesh);
                     this.flowers.push(mesh);
