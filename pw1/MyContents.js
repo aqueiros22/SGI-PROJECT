@@ -12,6 +12,7 @@ import { MyOpenBook } from './objects/MyOpenBook.js';
 import { MyLamp } from './objects/MyLamp.js';
 import { MyChair } from './objects/MyChair.js';
 import { MyVase } from './objects/MyVase.js';
+import {MyFlowers} from './objects/MyFlowers.js';
 
 /**
  *  This class contains the contents of out application
@@ -437,14 +438,18 @@ class MyContents  {
         book.position.set(0.95, 1.071, -0.45);
         this.app.scene.add(book);
 
-    const lamp = new MyLamp();
-    lamp.position.set(1, 1.061, 0.1);
-    this.app.scene.add(lamp);
-    // expor a instância do candeeiro para a GUI poder controlar o seu spotlight
-    this.lamp = lamp;
+        const flowers = new MyFlowers();
+        flowers.position.set(-4.3, 1.5, -4.2);
+        this.app.scene.add(flowers);    
+
+        const lamp = new MyLamp();
+        lamp.position.set(1, 1.061, 0.1);
+        this.app.scene.add(lamp);
+        // expor a instância do candeeiro para a GUI poder controlar o seu spotlight
+        this.lamp = lamp;
 
         const floorVase = new MyVase();
-        floorVase.position.set(-4.6, 0, -4.4);
+        floorVase.position.set(-4.3, 0, -4.2);
         this.app.scene.add(floorVase);
     }
     
