@@ -32,7 +32,20 @@ class MyLamp extends THREE.Object3D {
     shade.position.y = baseH + stemH + shadeH * 0.5 - 0.01; this.add(shade);
 
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(bulbR, 16, 12), bulbMat);
-    bulb.position.y = baseH + stemH + bulbR * 1.1; this.add(bulb);
+    const bulbY = baseH + stemH + bulbR * 1.1;
+    bulb.position.y = bulbY; this.add(bulb);
+
+    // Spotlight originating at the bulb, pointing downward (to table)
+    const spot = new THREE.SpotLight(0xffffff, 5, 6, THREE.MathUtils.degToRad(41), 0.35, 1.2);
+    spot.position.set(0, bulbY - 0.02, 0);
+    // create and attach a local target at lamp base height (y ~ 0), so it points down
+    const target = new THREE.Object3D();
+    target.position.set(0, 0, -0.448);
+    this.add(target);
+    spot.target = target;
+    // keep reference if needed externally
+    this.spotLight = spot;
+    this.add(spot);
   }
 }
 

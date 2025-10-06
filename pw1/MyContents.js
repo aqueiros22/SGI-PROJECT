@@ -245,6 +245,8 @@ class MyContents  {
             molduraMesh.position.set(quadroX, quadroY, quadroZ);
             this.app.scene.add(molduraMesh);
             this.wallMeshes.push(molduraMesh);
+            // only layer 1 receives the directional light
+            molduraMesh.layers.enable(1);
 
             // Quadro
             const quadroGeom = new THREE.PlaneGeometry(quadroLargura, quadroAltura);
@@ -261,6 +263,8 @@ class MyContents  {
             quadroMesh.rotation.y = Math.PI / 2;
             this.app.scene.add(quadroMesh);
             this.wallMeshes.push(quadroMesh);
+            // painting surface also on layer 1
+            quadroMesh.layers.enable(1);
         }
 
         criarQuadroComMoldura.call(this, 'textures/quadro_1.png', -halfRoom + molduraEspessura / 2 + 0.001, 2.5, -2);
@@ -279,58 +283,34 @@ class MyContents  {
             this.app.scene.add(this.axis)
         }
 
-        // add a point light on top of the model
-        // const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
-        // pointLight.position.set( 0, 20, 0 );
-        // this.app.scene.add( pointLight );
+        //add a point light on top of the model
+        const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
+        pointLight.position.set( 0, 20, 0 );
+        this.app.scene.add( pointLight );
 
-        // // add a point light helper for the previous point light
-        // const sphereSize = 0.5;
-        // const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
-        // this.app.scene.add( pointLightHelper );
+        // add a point light helper for the previous point light
+        const sphereSize = 0.5;
+        const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
+        this.app.scene.add( pointLightHelper );
 
         // add an ambient light
         const ambientLight = new THREE.AmbientLight( 0xffffff);
         this.app.scene.add(ambientLight);
 
 
-        const directionalLight = new THREE.DirectionalLight( 0xffffff, 4 );
-        directionalLight.position.set(5, 10, 2);
-        directionalLight.target.position.set(1, 0, 1);
-
+        this.directionalLight = new THREE.DirectionalLight( 0xfefebe, 4 );
+        this.directionalLight.position.set(5, 10, 2);
+        // aim towards the left wall where the paintings are
+        const halfRoomDL = this.roomSize / 2.0;
+        this.directionalLight.target.position.set(-halfRoomDL + 0.2, 2.5, 0);
         // adicionar o target à cena
-        this.app.scene.add(directionalLight.target);
+        this.app.scene.add(this.directionalLight.target);
         // adicionar a luz à cena
-        this.app.scene.add(directionalLight);
+        this.app.scene.add(this.directionalLight);
         // criar helper DEPOIS de definir o target
-        // const helper = new THREE.DirectionalLightHelper(directionalLight, 15);
-        // this.app.scene.add(helper);
-
-        // criar spotlight
-        // this.spotLight = new THREE.SpotLight(
-        //     0xffffff,        // cor: branco
-        //     15,              // intensidade
-        //     14,              // distância limite
-        //     THREE.MathUtils.degToRad(20), // ângulo em radianos
-        //     0,               // penumbra
-        //     0                // decay
-        // );  
-
-        // // posição da luz
-        // this.spotLight.position.set(5, 10, 2);
-
-        // // definir target
-        // this.spotLight.target.position.set(1, 0, 1);
-        // this.app.scene.add(this.spotLight.target);
-
-        // // adicionar luz à cena
-        // this.app.scene.add(this.spotLight);
-
-        // // criar helper (depois de definir target)
-        // this.spotHelper = new THREE.SpotLightHelper(this.spotLight);
-        // this.app.scene.add(this.spotHelper);
-
-       
+        this.directionalLightHelper = new THREE.DirectionalLightHelper(this.directionalLight, 15);
+        this.directionalLightHelper.visible = false; // off by default
+        this.app.scene.add(this.directionalLightHelper);    
 
 
         this.buildBox()
@@ -457,9 +437,11 @@ class MyContents  {
         book.position.set(0.95, 1.071, -0.45);
         this.app.scene.add(book);
 
-        const lamp = new MyLamp();
-        lamp.position.set(1, 1.061, 0.1); 
-        this.app.scene.add(lamp);
+    const lamp = new MyLamp();
+    lamp.position.set(1, 1.061, 0.1);
+    this.app.scene.add(lamp);
+    // expor a instância do candeeiro para a GUI poder controlar o seu spotlight
+    this.lamp = lamp;
 
         const floorVase = new MyVase();
         floorVase.position.set(-4.6, 0, -4.4);
