@@ -1,11 +1,8 @@
 import * as THREE from 'three';
 
 class MyVase extends THREE.Object3D {
-  /**
-   * Create a decorative vase with procedural flowers
-   * @param {Object} options
-   * @param {number} options.flowers number of flowers to generate (default 6)
-   */
+
+  
   constructor() {
     super();
     this.createVase();
