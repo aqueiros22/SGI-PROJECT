@@ -1,11 +1,6 @@
 import * as THREE from 'three';
 import { MyAxis } from './MyAxis.js';
 import { MyCircle } from './geometries/MyCircle.js';
-import { MyBox } from './geometries/MyBox.js';
-import { MySphere } from './geometries/MySphere.js';
-import { MyCylinder } from './geometries/MyCylinder.js';
-import { MyCone } from './geometries/MyCone.js';
-import { MyPolyhedron } from './geometries/MyPolyhedron.js';
 import { MyTable } from './objects/MyTable.js';
 import { MyAquarium } from './objects/MyAquarium.js';
 import { MyOpenBook } from './objects/MyOpenBook.js';
@@ -13,7 +8,8 @@ import { MyLamp } from './objects/MyLamp.js';
 import { MyChair } from './objects/MyChair.js';
 import { MyVase } from './objects/MyVase.js';
 import { MyFlowers } from './objects/MyFlowers.js';
-import { MyCrystalTerrarium } from './objects/MyCrystalTerrarium.js';
+import { MyTV } from './objects/MyTV.js';
+import { MySpeaker } from './objects/MySpeaker.js';
 
 /**
  *  This class contains the contents of out application
@@ -350,7 +346,7 @@ class MyContents  {
 
 
         const chair = new MyChair();
-        chair.position.set(0.95, 0, -0.9);
+        chair.position.set(0.9, 0, -0.9);
 
         const chairFabric = new THREE.TextureLoader().load('textures/fabric.png');
         chairFabric.wrapS = THREE.RepeatWrapping;
@@ -366,60 +362,22 @@ class MyContents  {
             if (child.isMesh && child.material) {
                 if (child.geometry && child.geometry.type === 'BoxGeometry') {
                     child.material.map = chairFabric;
-                    child.material.color.set(0x000000);
-                    child.material.shininess = 10;
+                    child.material.color.set(0xffffff)
+                    child.material.shininess = 20;
                 } else if (child.geometry && child.geometry.type === 'CylinderGeometry') {
                     child.material.map = chairMetal;
                     child.material.color.set(0xffffff);
-                    child.material.shininess = 60;
+                    child.material.shininess = 1000;
                 }
                 child.material.needsUpdate = true;
             }
-            
         });
 
         this.app.scene.add(chair);
 
         const aquarium = new MyAquarium();
         aquarium.position.set(-0.5, 1.061, 0.5); 
-        this.app.scene.add(aquarium);
-
-
-        const pBox = new MyBox().mesh; 
-        pBox.position.set(-3.0, 0.5, 0.0);  
-    
-        const pBoxTexture = new THREE.TextureLoader().load('textures/floor.png');
-        pBoxTexture.wrapS = THREE.MirroredRepeatWrapping;
-        pBoxTexture.wrapT = THREE.MirroredRepeatWrapping;
-        pBoxTexture.repeat.set(5, 5);
-        pBoxTexture.anisotropy = 16;
-
-        let pBoxMaterial = new THREE.MeshPhongMaterial({ 
-            color: "#808080", 
-            specular: "#ffffff", 
-            emissive: "#000000", 
-            shininess: 100,
-            map: pBoxTexture // assign texture here
-        });
-        pBox.material = pBoxMaterial;
-        this.app.scene.add(pBox);
-
-
-        const pSphere = new MySphere().mesh; 
-        pSphere.position.set( 3.0, 0.8, 0.0); 
-        this.app.scene.add(pSphere);
-
-        const pCylinder = new MyCylinder().mesh; 
-        pCylinder.position.set(0.0, 0.6, -3.0); 
-        this.app.scene.add(pCylinder);
-        
-        const pCone = new MyCone().mesh;     
-        pCone.position.set(0.0, 0.45,  3.0); 
-        this.app.scene.add(pCone);
-
-        const pPoly = new MyPolyhedron().mesh; 
-        pPoly.position.set(3.0, 0.8,  3.0); 
-        this.app.scene.add(pPoly);        
+        this.app.scene.add(aquarium);       
 
         const pCircle = new MyCircle().mesh;
         // aplicar textura de 'carpete' ao círculo
@@ -432,7 +390,8 @@ class MyContents  {
         pCircle.material = carpetMat;
         pCircle.material.needsUpdate = true;
         pCircle.rotation.x = -Math.PI/2;
-        pCircle.position.set(0, 0.01, 2.6);
+        pCircle.position.set(0, 0.01, 0);
+        pCircle.scale.set(4, 4, 4);
         this.app.scene.add(pCircle);
 
         const book = new MyOpenBook();    
@@ -453,9 +412,23 @@ class MyContents  {
         floorVase.position.set(-4.3, 0, -4.2);
         this.app.scene.add(floorVase);
 
-        // const terrarium = new MyCrystalTerrarium({ scale: 0.9 });
-        // terrarium.position.set(2, 2, 2);
-        // this.app.scene.add(terrarium);
+        const tv = new MyTV();
+        tv.position.set(0, 2, 4.9);
+        tv.rotation.y = Math.PI;
+        this.app.scene.add(tv);
+
+        const speaker1 = new MySpeaker({ includePolyAccent: true });
+        speaker1.position.set(4.5, 0, 4.5);
+        speaker1.rotation.y = -Math.PI;
+        speaker1.scale.set(2, 2, 2);
+        this.app.scene.add(speaker1);
+
+        const speaker2 = new MySpeaker({ includePolyAccent: true });
+        speaker2.position.set(-4.5, 0, 4.5);
+        speaker2.rotation.y = -Math.PI;
+        speaker2.scale.set(2, 2, 2);
+        this.app.scene.add(speaker2);
+
     }
     
     /**
