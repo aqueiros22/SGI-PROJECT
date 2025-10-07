@@ -25,3 +25,7 @@ The implementation features:
 - A carpet and decorative details to enhance the environment
 
 Overall, the work demonstrates the use of Three.js for realistic modeling, texturing, lighting, and scene organization in a virtual 3D interior.
+
+![Room Screenshot](./screenshots/scene1.png)
+
+![Room Screenshot 2](./screenshots/scene2.png)
