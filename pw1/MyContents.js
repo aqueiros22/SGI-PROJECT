@@ -13,6 +13,7 @@ import { MyLamp } from './objects/MyLamp.js';
 import { MyChair } from './objects/MyChair.js';
 import { MyVase } from './objects/MyVase.js';
 import { MyFlowers } from './objects/MyFlowers.js';
+import { MyCrystalTerrarium } from './objects/MyCrystalTerrarium.js';
 
 /**
  *  This class contains the contents of out application
@@ -451,6 +452,10 @@ class MyContents  {
         const floorVase = new MyVase();
         floorVase.position.set(-4.3, 0, -4.2);
         this.app.scene.add(floorVase);
+
+        // const terrarium = new MyCrystalTerrarium({ scale: 0.9 });
+        // terrarium.position.set(2, 2, 2);
+        // this.app.scene.add(terrarium);
     }
     
     /**
