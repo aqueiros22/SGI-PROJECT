@@ -10,11 +10,18 @@
 ----
 ## Project information
 
-- (items describing main strong points)
-- Scene
-  - (Brief description of the created scene)
-  - (relative link to the scene)
-----
-## Issues/Problems
+This project consists of a 3D interactive room scene developed using Three.js. The scene includes various realistic objects such as a table, chair, lamp, aquarium, open book, TV, vases, flowers, and speakers, all placed inside a furnished room with textured walls, floor, and a window view.
 
-- (items describing unimplemented features, bugs, problems, etc.)
+The implementation features:
+
+- Custom geometries and objects (e.g., MyTable, MyLamp, MyChair, etc.)
+
+- Lighting setup with ambient, point, and directional lights for realism
+
+- Textured materials for wood, fabric, metal, and other surfaces
+
+- A window frame with landscape background and paintings with wooden frames
+
+- A carpet and decorative details to enhance the environment
+
+Overall, the work demonstrates the use of Three.js for realistic modeling, texturing, lighting, and scene organization in a virtual 3D interior.
