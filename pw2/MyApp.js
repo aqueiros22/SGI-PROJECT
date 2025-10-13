@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MyContents } from './MyContents.js';
@@ -34,7 +33,6 @@ class MyApp  {
      * initializes the application
      */
     init() {
-                
         // Create an empty scene
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color( 0x101010 );
@@ -44,7 +42,7 @@ class MyApp  {
         document.body.appendChild(this.stats.dom)
 
         this.initCameras();
-        this.setActiveCamera('Perspective')
+        this.setActiveCamera('FreeFly')
 
         // Create a renderer with Antialiasing
         this.renderer = new THREE.WebGLRenderer({antialias:true});
@@ -67,12 +65,25 @@ class MyApp  {
     initCameras() {
         const aspect = window.innerWidth / window.innerHeight;
 
-        // Create a basic perspective camera
-        const perspective1 = new THREE.PerspectiveCamera( 75, aspect, 0.1, 1000 )
-        perspective1.position.set(10,10,3)
-        this.cameras['Perspective'] = perspective1
+        // Free-fly (perspective "normal")
+        const free = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
+        free.position.set(8, 6, 8)
+        free.lookAt(0,0,0)
+        this.cameras['FreeFly'] = free
 
-        // defines the frustum size for the orthographic cameras
+        // Underwater (baixa e perto do chão)
+        const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
+        underwater.position.set(0.5, 0.8, 2.0)
+        underwater.lookAt(0,0.2,0)
+        this.cameras['Underwater'] = underwater
+
+        // Fixed aquarium view (estática, mais afastada)
+        const fixed = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
+        fixed.position.set(10, 10, 0)
+        fixed.lookAt(0,0,0)
+        this.cameras['Fixed'] = fixed
+
+        // Ortho helpers (mantidos)
         const left = -this.frustumSize / 2 * aspect
         const right = this.frustumSize /2 * aspect 
         const top = this.frustumSize / 2 
@@ -80,21 +91,18 @@ class MyApp  {
         const near = -this.frustumSize /2
         const far =  this.frustumSize
 
-        // create a left view orthographic camera
         const orthoLeft = new THREE.OrthographicCamera( left, right, top, bottom, near, far);
         orthoLeft.up = new THREE.Vector3(0,1,0);
         orthoLeft.position.set(-this.frustumSize /4,0,0) 
         orthoLeft.lookAt( new THREE.Vector3(0,0,0) );
         this.cameras['Left'] = orthoLeft
 
-        // create a top view orthographic camera
         const orthoTop = new THREE.OrthographicCamera( left, right, top, bottom, near, far);
         orthoTop.up = new THREE.Vector3(0,0,1);
         orthoTop.position.set(0, this.frustumSize /4, 0) 
         orthoTop.lookAt( new THREE.Vector3(0,0,0) );
         this.cameras['Top'] = orthoTop
 
-        // create a front view orthographic camera
         const orthoFront = new THREE.OrthographicCamera( left, right, top, bottom, near, far);
         orthoFront.up = new THREE.Vector3(0,1,0);
         orthoFront.position.set(0,0, this.frustumSize /4) 
@@ -138,6 +146,11 @@ class MyApp  {
             }
             else {
                 this.controls.object = this.activeCamera
+            }
+
+            // notify contents para efeitos (e.g., underwater fog)
+            if (this.contents && typeof this.contents.onCameraChanged === 'function') {
+                this.contents.onCameraChanged(this.activeCameraName)
             }
         }
     }
@@ -192,6 +205,5 @@ class MyApp  {
         this.stats.end()
     }
 }
-
 
 export { MyApp };

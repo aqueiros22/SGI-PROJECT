@@ -51,11 +51,16 @@ class MyGuiInterface  {
         planeFolder.add(this.contents, 'planeShininess', 0, 1000).name("shininess").onChange( (value) => { this.contents.updatePlaneShininess(value) } );
         planeFolder.open();
 
+        //  polygon mode toggle (fill/wireframe)
+        const viewFolder = this.datgui.addFolder('View');
+        viewFolder.add(this.contents, 'wireframe').name('wireframe').onChange(v => this.contents.setWireframe(v));
+        viewFolder.open();
+
         // adds a folder to the gui interface for the camera
         const cameraFolder = this.datgui.addFolder('Camera')
-        cameraFolder.add(this.app, 'activeCameraName', [ 'Perspective', 'Left', 'Top', 'Front' ] ).name("active camera");
+        cameraFolder.add(this.app, 'activeCameraName', [ 'FreeFly', 'Underwater', 'Fixed', 'Left', 'Top', 'Front' ] ).name("active camera");
         // note that we are using a property from the app 
-        cameraFolder.add(this.app.activeCamera.position, 'x', 0, 10).name("x coord")
+        cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord")
         cameraFolder.open()
     }
 }
