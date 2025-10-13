@@ -90,6 +90,18 @@ class MyContents  {
         const r3 = new MyRock({ size: 1.1 }).setPos( 3.0, 0.55, -2.0)
         this.rocksGroup.add(r1, r2, r3)
 
+        // alguns corais
+        const c1 = new MyCoral({ color: 0xff7f50, baseRadius: 0.06, height: 0.8, branches: 5, depth: 2 });
+        c1.position.set( -3.0, 0.03,  2.0);
+        const c2 = new MyCoral({ color: 0xff6347, baseRadius: 0.05, height: 0.6, branches: 4, depth: 2 });
+        c2.position.set( -1.5, 0.03,  1.0);
+        const c3 = new MyCoral({ color: 0xff4500, baseRadius: 0.07, height: 1.0, branches: 6, depth: 3 });
+        c3.position.set(  0.5, 0.03, -1.5);
+        const c4 = new MyCoral({ color: 0xff8c00, baseRadius: 0.05, height: 0.7, branches: 4, depth: 2 });
+        c4.position.set(  2.5, 0.03,  2.5);
+        this.coralsGroup.add(c1, c2, c3, c4);
+
+
 
         // bolhas 
         const b1 = new MyBubbles().setPos( -0.5, 0.1, 1.2 )
@@ -156,6 +168,7 @@ class MyContents  {
         this.app.scene.add(this.coralsGroup)
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
+        this.app.scene.add(this.coralsGroup)
 
         this.buildSeafloor()
 
