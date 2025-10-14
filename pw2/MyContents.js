@@ -5,7 +5,7 @@ import { MyFish } from './objects/MyFish.js';
 import { MyTerrainSegment } from './objects/MyTerrainSegment.js';
 import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
-import { MyBubbles } from './objects/MyBubbles.js';
+import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 
 /**
  *  This class contains the contents of out application
@@ -66,7 +66,6 @@ class MyContents  {
         let boxMaterial = new THREE.MeshPhongMaterial({ color: "#ffff77", 
         specular: "#000000", emissive: "#000000", shininess: 90 })
 
-        // Create a Cube Mesh with basic material
         let box = new THREE.BoxGeometry(  this.boxMeshSize,  this.boxMeshSize,  this.boxMeshSize );
         this.boxMesh = new THREE.Mesh( box, boxMaterial );
         this.boxMesh.rotation.x = -Math.PI / 2;
@@ -99,13 +98,27 @@ class MyContents  {
         c3.position.set(  0.5, 0.03, -1.5);
         const c4 = new MyCoral({ color: 0xff8c00, baseRadius: 0.05, height: 0.7, branches: 4, depth: 2 });
         c4.position.set(  2.5, 0.03,  2.5);
-        this.coralsGroup.add(c1, c2, c3, c4);
-
-
+        this.coralsGroup.add(c1, c2, c3, c4)
 
         // bolhas 
-        const b1 = new MyBubbles().setPos( -0.5, 0.1, 1.2 )
-        const b2 = new MyBubbles().setPos(  2.0, 0.1, -0.8 )
+        const b1 = new MyBubbleGroup({
+            count: 12,
+            radiusRange: [0.02, 0.05],
+            spread: { x: 0.18, y: 0.6, z: 0.18 },
+            minSeparation: 0.035,
+            brightness: 0.7,
+            opacity: 0.5
+        }).setPos(-0.5, 0.1, 1.2)
+
+        const b2 = new MyBubbleGroup({
+            count: 9,
+            radiusRange: [0.02, 0.05],
+            spread: { x: 0.15, y: 0.5, z: 0.15 },
+            minSeparation: 0.03,
+            brightness: 0.65,
+            opacity: 0.55
+        }).setPos(2.0, 0.1, -0.8)
+
         this.bubblesGroup.add(b1, b2)
 
         // peixes (MyFish do projeto 1)
@@ -168,7 +181,6 @@ class MyContents  {
         this.app.scene.add(this.coralsGroup)
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
-        this.app.scene.add(this.coralsGroup)
 
         this.buildSeafloor()
 
@@ -187,35 +199,19 @@ class MyContents  {
         }
     }
     
-    /**
-     * updates the diffuse plane color and the material
-     * @param {THREE.Color} value 
-     */
     updateDiffusePlaneColor(value) {
         this.diffusePlaneColor = value
         this.planeMaterial.color.set(this.diffusePlaneColor)
     }
-    /**
-     * updates the specular plane color and the material
-     * @param {THREE.Color} value 
-     */
     updateSpecularPlaneColor(value) {
         this.specularPlaneColor = value
         this.planeMaterial.specular.set(this.specularPlaneColor)
     }
-    /**
-     * updates the plane shininess and the material
-     * @param {number} value 
-     */
     updatePlaneShininess(value) {
         this.planeShininess = value
         this.planeMaterial.shininess = this.planeShininess
     }
     
-    /**
-     * rebuilds the box mesh if required
-     * this method is called from the gui interface
-     */
     rebuildBox() {
         if (this.boxMesh !== undefined && this.boxMesh !== null) {  
             this.app.scene.remove(this.boxMesh)
@@ -224,11 +220,6 @@ class MyContents  {
         this.lastBoxEnabled = null
     }
     
-    /**
-     * updates the box mesh if required
-     * this method is called from the render method of the app
-     * updates are trigered by boxEnabled property changes
-     */
     updateBoxIfRequired() {
         if (this.boxEnabled !== this.lastBoxEnabled) {
             this.lastBoxEnabled = this.boxEnabled
@@ -241,11 +232,6 @@ class MyContents  {
         }
     }
 
-    /**
-     * updates the contents
-     * this method is called from the render method of the app
-     * 
-     */
     update() {
         this.count += 1;
         if (this.count === 120 && this.boxMaterial) {
