@@ -6,6 +6,7 @@ import { MyTerrainSegment } from './objects/MyTerrainSegment.js';
 import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
 import { MyBubbles } from './objects/MyBubbles.js';
+import { MyCoral2 } from './objects/MyCoral2.js';
 
 /**
  *  This class contains the contents of out application
@@ -91,15 +92,19 @@ class MyContents  {
         this.rocksGroup.add(r1, r2, r3)
 
         // alguns corais
-        const c1 = new MyCoral({ color: 0xff7f50, baseRadius: 0.06, height: 0.8, branches: 5, depth: 2 });
-        c1.position.set( -3.0, 0.03,  2.0);
-        const c2 = new MyCoral({ color: 0xff6347, baseRadius: 0.05, height: 0.6, branches: 4, depth: 2 });
-        c2.position.set( -1.5, 0.03,  1.0);
-        const c3 = new MyCoral({ color: 0xff4500, baseRadius: 0.07, height: 1.0, branches: 6, depth: 3 });
-        c3.position.set(  0.5, 0.03, -1.5);
-        const c4 = new MyCoral({ color: 0xff8c00, baseRadius: 0.05, height: 0.7, branches: 4, depth: 2 });
-        c4.position.set(  2.5, 0.03,  2.5);
+        const c1 = new MyCoral({ iterations: 6, length: 0.15, angle: Math.PI/8 })
+        c1.position.set( -3.0, 0.0,  2.0 )
+        const c2 = new MyCoral({ iterations: 5, length: 0.12, angle: Math.PI/8 })
+        c2.position.set(  0.5, 0.0,  1.5 )
+        const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 })
+        c3.position.set(  2.5, 0.0, -3.5 )
+        const c4 = new MyCoral({ iterations: 7, length: 0.07, angle: Math.PI/8 })
+        c4.position.set(  4.0, 0.0,  2.5 )
         this.coralsGroup.add(c1, c2, c3, c4);
+
+        const c5 = new MyCoral2()
+        c5.position.set( -1.5, -1, -2.5 )
+        this.coralsGroup.add(c5);
 
 
 

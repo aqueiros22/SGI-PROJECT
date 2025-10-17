@@ -1,79 +1,132 @@
 import * as THREE from 'three';
 
-class MyCoral extends THREE.Object3D {
-  constructor(opts = {}) {
-    super();
-    const color = opts.color ?? 0xff7f50;
-    const baseRadius = opts.baseRadius ?? 0.06;
-    const height = opts.height ?? 0.8;
-    const mainBranches = opts.branches ?? 5;
-    const maxDepth = opts.depth ?? 2;
+// --- Stochastic L-System Rules ---
+const stochasticRules = {
+    'X': [
+        { prob: 0.55, rule: 'F&[+X]F[-X]^X' },
+        { prob: 0.25, rule: 'F[+X][-X]FX' },
+        { prob: 0.15, rule: 'F&[+X]X' },
+        { prob: 0.05, rule: 'F' }
+    ],
+    'F': [
+        { prob: 0.70, rule: 'FF' },
+        { prob: 0.20, rule: 'F'  },
+        { prob: 0.10, rule: 'F[+F][-F]' }
+    ]
+};
 
-    const mat = new THREE.MeshPhongMaterial({ color, shininess: 25 });
+function applyStochasticRule(char, rules) {
+    if (!rules[char]) return char;
 
-    function createBranch(length, radius, depth) {
-      const topRadius = Math.max(0.01, radius * (0.4 + Math.random() * 0.6));
-      const radialSegs = 12;
-      const heightSegs = 4;
-      const geom = new THREE.CylinderGeometry(topRadius, radius, length, radialSegs, heightSegs, false);
-      const mesh = new THREE.Mesh(geom, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      // position so base sits at y=0 of its parent
-      mesh.position.y = length / 2;
-      // slight random lean
-      mesh.rotation.x = (Math.random() - 0.5) * 0.6;
-      mesh.rotation.z = (Math.random() - 0.5) * 0.6;
-
-      const group = new THREE.Object3D();
-      group.add(mesh);
-
-      if (depth > 0) {
-        const forks = 1 + Math.floor(Math.random() * 2); // 1 or 2 forks
-        for (let i = 0; i < forks; i++) {
-          const childLen = length * (0.45 + Math.random() * 0.6);
-          const childRad = radius * (0.45 + Math.random() * 0.6);
-          const child = createBranch(childLen, childRad, depth - 1);
-          // attach at top of this branch
-          child.position.y = length;
-          child.rotation.y = Math.random() * Math.PI * 2;
-          // tilt child outward
-          child.rotation.x = (Math.random() - 0.5) * 0.6;
-          group.add(child);
-        }
-      } else {
-        // small tip sphere for nicer endings
-        const tip = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.005, radius * 0.35), 8, 6), mat);
-        tip.position.y = length;
-        group.add(tip);
-      }
-
-      return group;
+    const random = Math.random();
+    let cumulative = 0;
+    for (const r of rules[char]) {
+        cumulative += r.prob;
+        if (random <= cumulative) return r.rule;
     }
-
-    // base mound
-    const baseGeom = new THREE.SphereGeometry(baseRadius * 1.2, 16, 12);
-    const base = new THREE.Mesh(baseGeom, mat);
-    base.position.y = baseRadius * 0.6;
-    this.add(base);
-
-    // main branches arranged around the base
-    for (let i = 0; i < mainBranches; i++) {
-      const len = height * (0.6 + Math.random() * 0.8);
-      const rad = baseRadius * (0.7 + Math.random() * 0.9);
-      const branch = createBranch(len, rad, maxDepth);
-      // spread around
-      branch.position.y = baseRadius * 1.2;
-      branch.rotation.y = (i / mainBranches) * Math.PI * 2 + Math.random() * 0.4;
-      // small outward offset so branches don't all start at exact center
-      const offset = 0.01 + Math.random() * baseRadius * 0.4;
-      branch.position.x = Math.cos(branch.rotation.y) * offset;
-      branch.position.z = Math.sin(branch.rotation.y) * offset;
-      this.add(branch);
-    }
-
-    this._height = height + baseRadius;
-  }
+    return char;
 }
 
+function generateLSystemString(axiom, rules, iterations) {
+    let current = axiom;
+    for (let i = 0; i < iterations; i++) {
+        let next = '';
+        for (const c of current) next += applyStochasticRule(c, rules);
+        current = next;
+    }
+    return current;
+}
+
+class MyCoral extends THREE.Object3D {
+    constructor(params = {}) {
+        super();
+
+        const {
+            axiom = 'X',
+            iterations = 4,
+            length = 0.4,
+            angle = Math.PI / 6
+        } = params;
+
+        const geometry = new THREE.CylinderGeometry(0.015, 0.025, length, 8);
+        const material = new THREE.MeshStandardMaterial({
+            color: 0xff8855,
+            roughness: 0.75,
+            metalness: 0.2
+        });
+
+        const lsystemString = generateLSystemString(axiom, stochasticRules, iterations);
+        this.buildCoral(lsystemString, geometry, material, length, angle);
+    }
+
+    buildCoral(lsystemString, geometry, material, length, angle) {
+        const stack = [];
+        const turtle = {
+            position: new THREE.Vector3(0, 0, 0),
+            quaternion: new THREE.Quaternion()
+        };
+
+
+        // random axis helper
+        function randomAxis() {
+            const axes = [
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(0, 1, 0),
+                new THREE.Vector3(0, 0, 1)
+            ];
+            return axes[Math.floor(Math.random() * axes.length)];
+        }
+
+        for (const c of lsystemString) {
+            switch (c) {
+                case 'F': {
+                    const branch = new THREE.Mesh(geometry, material);
+                    branch.applyQuaternion(turtle.quaternion);
+                    branch.position.copy(turtle.position);
+
+                    // move forward (com crescimento ascendente)
+                    const dir = new THREE.Vector3(0, length/2, 0).applyQuaternion(turtle.quaternion);
+                    if (dir.y < 0) dir.y *= -1; // garante crescimento para cima
+                    turtle.position.add(dir);
+
+                    // coloca o ramo a meio do segmento
+                    branch.position.addScaledVector(dir, 0.5);
+                    this.add(branch);
+                    break;
+                }
+
+                // Rotação em eixo aleatório
+                case '+':
+                case '-':
+                case '&':
+                case '^': {
+                    const dir = (c === '+' || c === '&') ? 1 : -1;
+                    const axis = randomAxis();
+                    turtle.quaternion.multiply(
+                        new THREE.Quaternion().setFromAxisAngle(axis, dir * angle)
+                    );
+                    break;
+                }
+
+                case '[':
+                    stack.push({
+                        position: turtle.position.clone(),
+                        quaternion: turtle.quaternion.clone()
+                    });
+                    break;
+
+                case ']':
+                    const state = stack.pop();
+                    if (state) {
+                        turtle.position.copy(state.position);
+                        turtle.quaternion.copy(state.quaternion);
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+}
 export { MyCoral };
