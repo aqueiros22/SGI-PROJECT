@@ -38,8 +38,18 @@ class MyGuiInterface  {
         const cameraFolder = this.datgui.addFolder('Camera')
         cameraFolder.add(this.app, 'activeCameraName', [ 'FreeFly', 'Underwater', 'Fixed', 'Left', 'Top', 'Front' ] ).name("active camera");
         // note that we are using a property from the app 
-        cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord")
-        cameraFolder.open()
+        cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord");
+        cameraFolder.open();
+
+        // adds a folder to the gui interface for the fish
+        const fishFolder = this.datgui.addFolder('Fish')
+        //body lenght, color, fin size, fin color
+        fishFolder.add(this.contents.fishGroup.children[0], 'body_length', 0.5, 3.0).name('Body length')
+        .onChange(value => {
+            this.contents.fishGroup.children[0] = value;
+            this.contents.update();
+        });
+        fishFolder.open();
     }
 }
 

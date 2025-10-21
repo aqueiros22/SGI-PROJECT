@@ -108,24 +108,10 @@ class MyContents  {
         const b2 = new MyBubbles().setPos(  2.0, 0.1, -0.8 )
         this.bubblesGroup.add(b1, b2)
 
-        // peixes (MyFish do projeto 1)
-        const s = 0.2
-        const fishDims = { bodyLength: 0.45*s, bodyHeight: 0.18*s, bodyWidth: 0.14*s }
-        const palette = [0x5cc0ff,0xff6b6b,0x58e38c,0xffb347]
-
-        const f1 = new MyFish({ ...fishDims, bodyColor: palette[0] })
-        f1.position.set(-1.2, 0.8, -1.0); f1.rotation.y = 0.3
-
-        const f2 = new MyFish({ ...fishDims, bodyColor: palette[1] })
-        f2.position.set( 0.6, 0.7,  0.8); f2.rotation.y = -0.4
-
-        const f3 = new MyFish({ ...fishDims, bodyColor: palette[2] })
-        f3.position.set(-0.2, 0.9,  0.2); f3.rotation.y =  0.8
-
-        const f4 = new MyFish({ ...fishDims, bodyColor: palette[3] })
-        f4.position.set( 1.1, 0.75,-0.6); f4.rotation.y = -1.1
-
-        this.fishGroup.add(f1, f2, f3, f4)
+        // peixe
+        const fish = new MyFish()
+        fish.position.set(4, 4.5, 0);
+        this.fishGroup.add(fish)
     }
 
     /**

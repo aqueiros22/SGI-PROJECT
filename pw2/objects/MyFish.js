@@ -1,112 +1,163 @@
 import * as THREE from 'three';
 
 class MyFish extends THREE.Object3D {
-  constructor(options = {}) {
-    super();
+  constructor(
+    body_length = 1.0,
+    body_color = 0xffa500,
+    fin_size = 0.5,
+    fin_color = 0xff4500,
+    texture = null
+  ) {
+    super(); // MyFish is now a parent Object3D container
 
-    const bodyLength = options.bodyLength ?? 0.45;
-    const bodyHeight = options.bodyHeight ?? 0.18;
-    const bodyWidth  = options.bodyWidth  ?? 0.14;
+    this.body_length = body_length;
+    this.body_color = body_color;
+    this.fin_size = fin_size;
+    this.fin_color = fin_color;
 
-    // materials
-    const bodyTexture = new THREE.TextureLoader().load('textures/fish.png');
-    const bodyMaterial = new THREE.MeshPhongMaterial({
-      color: options.bodyColor ?? 0x66b5ff,
-      map: bodyTexture,
-      shininess: 40,
+    // --- MATERIALS ---
+    const bodyMaterial = new THREE.MeshStandardMaterial({
+      color: body_color,
+      flatShading: true,
+      map: texture
     });
-    const eyeMaterial = new THREE.MeshPhongMaterial({ color: 0x111111 });
 
-    // body
-    const bodyMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.5, 32, 24),
-      bodyMaterial
-    );
-    bodyMesh.scale.set(bodyLength, bodyHeight, bodyWidth);
+    const finMaterial = new THREE.MeshStandardMaterial({
+      color: fin_color,
+      flatShading: true
+    });
+
+    //HEAD
+    const headVerts = new Float32Array([
+        0, 0, 0,      // Nose tip
+        -0.5, 0, 0.2, // Head left
+        -0.5, 0, -0.2, // Head right
+        -0.5, 0.4, 0, // Head top
+        -0.5, -0.4, 0, // Head bottom
+    ]);
+    const headIndices = [
+        3, 1, 0,
+        0, 1, 4,
+        4, 2, 0,
+        2, 3, 0,
+    ];
+
+    const headGeometry = new THREE.BufferGeometry();
+    headGeometry.setAttribute('position', new THREE.BufferAttribute(headVerts, 3));
+    headGeometry.setIndex(headIndices);
+    headGeometry.computeVertexNormals();
+
+    const headMesh = new THREE.Mesh(headGeometry, bodyMaterial);
+    headMesh.position.set(0, 0, 0);
+    this.add(headMesh);
+
+    //BODY
+    const bodyVerts = new Float32Array([
+       -1.5*body_length, 0, 0,              // Tail tip
+        -0.5, 0.4, 0,            // Upper mid
+        -0.5, -0.4, 0,           // Lower mid
+        -0.5, 0, 0.2,               // Upper front
+        -0.5, 0, -0.2               // Lower front
+    ]);
+    const bodyIndices = [
+      0,2,3,
+      0,1,4,
+      0,4,2,
+      0,3,1,
+    ];
+
+    const bodyGeometry = new THREE.BufferGeometry();
+    bodyGeometry.setAttribute('position', new THREE.BufferAttribute(bodyVerts, 3));
+    bodyGeometry.setIndex(bodyIndices);
+    bodyGeometry.computeVertexNormals();
+
+    const bodyMesh = new THREE.Mesh(bodyGeometry, bodyMaterial);
+    bodyMesh.position.set(0, 0, 0);
     this.add(bodyMesh);
 
-    // tail
-    const tailMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(1, 2, 32),
-      bodyMaterial
-    );
-    tailMesh.scale.set(0.35 * bodyLength, 0.35 * bodyHeight, 0.1 * bodyWidth);
-    tailMesh.rotation.z = -Math.PI / 2;
-    tailMesh.position.set(-bodyLength * 0.55, 0, 0);
+    //TAIL
+    const tailVerts = new Float32Array([
+      -1.5*body_length, 0, 0,              // Tail tip
+      (-1.5*body_length)-0.3, 0, 0,
+      (-1.5*body_length)-0.5, 0.4, 0,
+      (-1.5*body_length)-0.5, -0.4, 0,
+    ]);
+    const tailIndices = [
+      0,2,1,
+      0,1,2,
+      0,3,1,
+      0,1,3,
+    ];
+
+    const tailGeometry = new THREE.BufferGeometry();
+    tailGeometry.setAttribute('position', new THREE.BufferAttribute(tailVerts, 3));
+    tailGeometry.setIndex(tailIndices);
+    tailGeometry.computeVertexNormals();
+
+    const tailMesh = new THREE.Mesh(tailGeometry, finMaterial);
+    tailMesh.position.set(0,0,0);
     this.add(tailMesh);
 
-    // dorsal fin (top)
-    const dorsalFinMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(0.4, 1, 32),
-      bodyMaterial
-    );
-    dorsalFinMesh.scale.set(0.25 * bodyLength, 0.3 * bodyHeight, 0.05 * bodyWidth);
-    dorsalFinMesh.rotation.z = Math.PI + 0.6;
-    dorsalFinMesh.position.set(-bodyLength * 0.05, bodyHeight * 0.6, 0);
-    this.add(dorsalFinMesh);
+    //DORSAL FIN
+    const dorsalVerts = new Float32Array([
+      -0.6, 0.3, 0,              
+      -0.8, 0.2, 0,
+      -0.9, 0.5, 0,
+    ]);
+    const dorsalIndices = [
+      0,1,2,
+      0,2,1
+    ];
+    const dorsalGeometry = new THREE.BufferGeometry();
+    dorsalGeometry.setAttribute('position', new THREE.BufferAttribute(dorsalVerts, 3));
+    dorsalGeometry.setIndex(dorsalIndices);
+    dorsalGeometry.computeVertexNormals();
+    const dorsalMesh = new THREE.Mesh(dorsalGeometry, finMaterial);
+    dorsalMesh.position.set(0,0,0);
+    this.add(dorsalMesh);
 
-    // anal fin (bottom rear)
-    const analFinMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(0.4, 1, 32),
-      bodyMaterial
-    );
-    analFinMesh.scale.set(0.25 * bodyLength, 0.3 * bodyHeight, 0.1 * bodyWidth);
-    analFinMesh.rotation.z = Math.PI - 0.5;
-    analFinMesh.position.set(-bodyLength * 0.1, -bodyHeight * 0.5, 0);
-    this.add(analFinMesh);
+    //LEFT BELLY FIN
+        const leftFinVerts = new Float32Array([
+      -0.6, -0.2, 0.0,              
+      -0.8, -0.1, 0.0,
+      -0.9, -0.4, 0.2,
+    ]);
+    const leftFinIndices = [
+      0,1,2,
+      0,2,1
+    ];
+    const leftFinGeometry = new THREE.BufferGeometry();
+    leftFinGeometry.setAttribute('position', new THREE.BufferAttribute(leftFinVerts, 3));
+    leftFinGeometry.setIndex(leftFinIndices);
+    leftFinGeometry.computeVertexNormals();
+    const leftFinMesh = new THREE.Mesh(leftFinGeometry, finMaterial);
+    dorsalMesh.position.set(0,0,0);
+    this.add(leftFinMesh);
 
-    // pectoral fins (left/right, mirrored on Z)
-    const pectoralFinGeometry = new THREE.ConeGeometry(0.4, 1, 32);
-    const pectoralFinScale = {
-      x: 0.25 * bodyLength,
-      y: 0.25 * bodyHeight,
-      z: 0.05 * bodyWidth,
-    };
-    const baseRotationX = -Math.PI / 2.5;
-    const baseRotationY = 0.4;
-    const baseRotationZ = 2.6;
-    const pectoralFinBasePosition = {
-      x: bodyLength * 0.1,
-      y: -bodyHeight * 0.1,
-      z: bodyWidth * 0.5,
-    };
+    //RIGHT BELLY FIN
+    const rightFinVerts = new Float32Array([
+      -0.6, -0.2, 0.0,              
+      -0.8, -0.1, 0.0,
+      -0.9, -0.4, -0.2,
+    ]);
+    const rightFinIndices = [
+      0,2,1,
+      0,1,2
+    ];
+    const rightFinGeometry = new THREE.BufferGeometry();
+    rightFinGeometry.setAttribute('position', new THREE.BufferAttribute(rightFinVerts, 3));
+    rightFinGeometry.setIndex(rightFinIndices);
+    rightFinGeometry.computeVertexNormals();
+    const rightFinMesh = new THREE.Mesh(rightFinGeometry, finMaterial);
+    dorsalMesh.position.set(0,0,0);
+    this.add(rightFinMesh);
 
-    const createPectoralFin = (zSign) => {
-      const finMesh = new THREE.Mesh(pectoralFinGeometry, bodyMaterial);
-      finMesh.scale.set(
-        pectoralFinScale.x,
-        pectoralFinScale.y,
-        pectoralFinScale.z
-      );
-      finMesh.rotation.set(-zSign * baseRotationX, zSign * baseRotationY, baseRotationZ);
-      finMesh.position.set(
-        pectoralFinBasePosition.x,
-        pectoralFinBasePosition.y,
-        zSign * pectoralFinBasePosition.z
-      );
-      return finMesh;
-    };
-
-    const leftPectoralFinMesh = createPectoralFin(+1);  // +Z
-    const rightPectoralFinMesh = createPectoralFin(-1); // -Z
-    this.add(leftPectoralFinMesh, rightPectoralFinMesh);
-
-    // eyes
-    const eyeRadius = Math.min(bodyHeight, bodyWidth) * 0.10;
-
-    const leftEyeMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(eyeRadius, 12, 10),
-      eyeMaterial
-    );
-    leftEyeMesh.position.set(bodyLength * 0.32, bodyHeight * 0.1, bodyWidth * 0.3);
-
-    const rightEyeMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(eyeRadius, 12, 10),
-      eyeMaterial
-    );
-    rightEyeMesh.position.set(bodyLength * 0.32, bodyHeight * 0.1, -bodyWidth * 0.3);
-
-    this.add(leftEyeMesh, rightEyeMesh);
+    this.head = headMesh;
+    this.body = bodyMesh;
+    this.tail = tailMesh;
+    this.dorsal = dorsalMesh;
+    this.leftFin = leftFinMesh;
+    this.rightFin = rightFinMesh;
   }
 }
 
