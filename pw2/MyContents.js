@@ -85,10 +85,11 @@ class MyContents  {
         this.terrainGroup.add(t2)
 
         // algumas rochas
-        const r1 = new MyRock({ size: 0.8 }).setPos(-2, 0.4, -1.2)
-        const r2 = new MyRock({ size: 0.6 }).setPos( 1.5, 0.3,  0.5)
-        const r3 = new MyRock({ size: 1.1 }).setPos( 3.0, 0.55, -2.0)
-        this.rocksGroup.add(r1, r2, r3)
+        const r1 = new MyRock({ size: 0.8, detail: 1, irregularity: 0.15 }).setPos(-2, 0.4, -1.2)
+        const r2 = new MyRock({ size: 0.6, detail: 2, irregularity: 0.2 }).setPos( 1.5, 0.3,  0.5)
+        const r3 = new MyRock({ size: 1.1, detail: 2, irregularity: 0.3 }).setPos( 3.0, 0.55, -2.0)
+        const r4 = new MyRock({ size: 0.7, detail: 1, irregularity: 0.2 }).setPos( -4.0, 0.35,  2.5)
+        this.rocksGroup.add(r1, r2, r3, r4);
 
         // alguns corais
         const c1 = new MyCoral({ iterations: 6, length: 0.15, angle: Math.PI/8 })
