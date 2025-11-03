@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setupSway } from '../shaders/Sway.js';
 
 class MyCoral2 extends THREE.Object3D {
     constructor(params = {}) {
@@ -24,51 +25,14 @@ class MyCoral2 extends THREE.Object3D {
             metalness: 0.2
         });
 
-        // setup sine-wave sway
-        const maxY = Math.max(0.3, iterations * length);
-        const windAngle = Math.random() * Math.PI * 2;
-        const windDir = new THREE.Vector2(Math.cos(windAngle), Math.sin(windAngle));
-        this._swayUniforms = {
-            uTime: { value: 0 },
-            uAmp: { value: swayAmp },
-            uSpeed: { value: swaySpeed },
-            uFreq: { value: swayFreq },
-            uPhase: { value: Math.random() * Math.PI * 2 },
-            uWindDir: { value: new THREE.Vector2(windDir.x, windDir.y) },
-            uMaxY: { value: maxY }
-        };
-        material.onBeforeCompile = (shader) => {
-            shader.uniforms.uTime = this._swayUniforms.uTime;
-            shader.uniforms.uAmp = this._swayUniforms.uAmp;
-            shader.uniforms.uSpeed = this._swayUniforms.uSpeed;
-            shader.uniforms.uFreq = this._swayUniforms.uFreq;
-            shader.uniforms.uPhase = this._swayUniforms.uPhase;
-            shader.uniforms.uWindDir = this._swayUniforms.uWindDir;
-            shader.uniforms.uMaxY = this._swayUniforms.uMaxY;
-
-            shader.vertexShader = shader.vertexShader
-                .replace(
-                    '#include <common>',
-                    `#include <common>
-uniform float uTime; 
-uniform float uAmp; 
-uniform float uSpeed; 
-uniform float uFreq; 
-uniform float uPhase; 
-uniform vec2  uWindDir; 
-uniform float uMaxY;`
-                )
-                .replace(
-                    '#include <begin_vertex>',
-                    `#include <begin_vertex>
-vec3 worldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-float h = clamp(worldPos.y / max(uMaxY, 0.0001), 0.0, 1.0);
-float s = sin(uTime * uSpeed + uPhase + worldPos.y * uFreq) * uAmp * h;
-transformed.x += uWindDir.x * s;
-transformed.z += uWindDir.y * s;`
-                );
-        };
-        material.needsUpdate = true;
+        // setup sway using reusable shader module
+        this._swayUniforms = setupSway(material, {
+            amp: swayAmp,
+            speed: swaySpeed,
+            freq: swayFreq,
+            iterations,
+            length
+        });
 
         const deterministicRules = { 'X': 'F[-X][+X]', 'F': 'F' };
         const lsystemString = this.generateDeterministicLSystemString(axiom, deterministicRules, iterations);
