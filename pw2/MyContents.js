@@ -169,10 +169,44 @@ class MyContents  {
 
         this.bubblesGroup.add(b1, b2, b3, b4);
 
-        // peixe
-        const fish = new MyFish()
-        fish.position.set(4, 4.5, 0);
-        this.fishGroup.add(fish)
+        // create fish: one flock (many small fish) + 4 individual path-followers
+        const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+
+        // helper: generate a circular-ish path with some vertical variation
+        function generatePath(center, radius, points = 8, duration = 8, height = 0.6) {
+            const keyframes = [];
+            for (let i = 0; i < points; i++) {
+                const a = (i / points) * Math.PI * 2;
+                const x = center.x + Math.cos(a) * radius + (Math.random() - 0.5) * 0.3;
+                const z = center.z + Math.sin(a) * radius + (Math.random() - 0.5) * 0.3;
+                const y = center.y + Math.sin(a * 2 + Math.random()) * (height * 0.5) + (Math.random() - 0.5) * 0.2;
+                const t = (i / points) * duration;
+                keyframes.push({ time: t, pos: [x, y, z] });
+            }
+            keyframes.push({ time: duration, pos: keyframes[0].pos });
+            return keyframes;
+        }
+
+        // small flock (flock members are created inside MyFlock using MyFish with size param)
+        this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 1.4, 0), spread: 2.2 });
+        this.fishGroup.add(this.flock);
+
+        // four larger individual fish that follow keyframe paths
+        for (let i = 0; i < 4; i++) {
+            const center = new THREE.Vector3(
+                1.0 + (i - 1.5) * 1.4,
+                1.6 + (Math.random() - 0.5) * 0.4,
+                (i - 1.5) * 0.6
+            );
+            const path = generatePath(center, 0.9 + Math.random() * 0.6, 8, 8 + Math.random() * 4, 0.5);
+            const bodyColor = Math.floor(Math.random() * 0xffffff);
+            const finColor = Math.floor(Math.random() * 0xffffff);
+            // make path-assigned fish slightly larger by passing a larger size
+            const fish = new MyFish(1.2, bodyColor, 0.6, finColor, 0.6);
+            fish.setPath(path, true, now + Math.random() * 2);
+            fish.rotation.y = (Math.random() - 0.5) * 0.5;
+            this.fishGroup.add(fish);
+        }
     }
 
     /**
@@ -290,6 +324,18 @@ class MyContents  {
                     o._swayUniforms.uFreq.value = this.wind.freq;
                     o._swayUniforms.uWindDir.value.set(windX, windY);
                 }
+            });
+        }
+
+        // Update fish and flock animation each frame. Provide camera for LOD checks.
+        const activeCam = this.app && this.app.activeCamera;
+        if (this.flock && typeof this.flock.setCamera === 'function') {
+            this.flock.setCamera(activeCam);
+        }
+        if (this.fishGroup && this.fishGroup.children) {
+            this.fishGroup.children.forEach(child => {
+                if (!child) return;
+                if (typeof child.update === 'function') child.update(t, activeCam);
             });
         }
     }
