@@ -188,14 +188,14 @@ class MyContents  {
         }
 
         // small flock (flock members are created inside MyFlock using MyFish with size param)
-        this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 1.4, 0), spread: 2.2 });
+        this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 3.0, 0), spread: 2.2 });
         this.fishGroup.add(this.flock);
 
         // four larger individual fish that follow keyframe paths
         for (let i = 0; i < 4; i++) {
             const center = new THREE.Vector3(
                 1.0 + (i - 1.5) * 1.4,
-                1.6 + (Math.random() - 0.5) * 0.4,
+                3.5 + (Math.random() - 0.5) * 0.8,
                 (i - 1.5) * 0.6
             );
             const path = generatePath(center, 0.9 + Math.random() * 0.6, 8, 8 + Math.random() * 4, 0.5);
@@ -243,6 +243,7 @@ class MyContents  {
         let cloned = this.group1.clone()
         cloned.children[0].material = new THREE.MeshPhongMaterial({ color: "#00ff00"})
         cloned.children[0].material.needsUpdate = true
+
 
         this.app.scene.add(this.terrainGroup)
         this.app.scene.add(this.rocksGroup)

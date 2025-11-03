@@ -48,9 +48,8 @@ class MyHeightmapTerrain extends THREE.Object3D {
         const depth = opts.depth ?? 24;
         const segments = opts.segments ?? 64;    // subdivision
         const heightScale = opts.heightScale ?? 0.8;
-        const noiseScale = opts.noiseScale ?? 0.08; // frequency of noise
         const seed = opts.seed ?? 12345;            // deterministic seed
-        const color = opts.color ?? 0x225566;
+
         
         // Generate heightmap data
         const mapSize = 128;
@@ -81,9 +80,10 @@ class MyHeightmapTerrain extends THREE.Object3D {
         
         // Add vertex colors for height-based variation
         const colors = [];
-        const colorLow = new THREE.Color(0x1a4a5a);   // darker blue-green for valleys
-        const colorMid = new THREE.Color(0x225566);   // mid tone
-        const colorHigh = new THREE.Color(0x2a6678);  // lighter for peaks
+        const colorLow = new THREE.Color(0xc2b280);
+        const colorMid = new THREE.Color(0xd8c39c); 
+        const colorHigh = new THREE.Color(0xf2e6b1);
+
         
         // Apply heightmap to vertices
         for (let i = 0; i < positionAttribute.count; i++) {
