@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setupSway } from '../shaders/Sway.js';
 
 // l-system rules for seaweed with more branches on the stem
 const seaweedRules = {
@@ -89,34 +90,14 @@ class MySeaweed extends THREE.Object3D {
 
     const material = new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.1 });
 
-    // sway animation via shader
-    const maxY = Math.max(0.2, iterations * length * 1.5);
-    const windAngle = Math.random() * Math.PI * 2;
-    const windDir = new THREE.Vector2(Math.cos(windAngle), Math.sin(windAngle));
-    this._swayUniforms = {
-      uTime:   { value: 0 },
-      uAmp:    { value: swayAmp },
-      uSpeed:  { value: swaySpeed },
-      uFreq:   { value: swayFreq },
-      uPhase:  { value: Math.random() * Math.PI * 2 },
-      uWindDir:{ value: windDir },
-      uMaxY:   { value: maxY }
-    };
-
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this._swayUniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>
-uniform float uTime,uAmp,uSpeed,uFreq,uPhase,uMaxY;
-uniform vec2  uWindDir;`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
-vec3 worldPos = (modelMatrix * vec4(transformed,1.0)).xyz;
-float h = clamp(worldPos.y / max(uMaxY, 0.0001), 0.0, 1.0);
-float s = sin(uTime*uSpeed + uPhase + worldPos.y*uFreq) * uAmp * h*h;
-transformed.x += uWindDir.x * s;
-transformed.z += uWindDir.y * s;`);
-    };
-    material.needsUpdate = true;
+    // setup sway using reusable shader module
+    this._swayUniforms = setupSway(material, {
+      amp: swayAmp,
+      speed: swaySpeed,
+      freq: swayFreq,
+      iterations,
+      length
+    });
 
     // generate l-system string
     const lsys = generateLSystemString(axiom, seaweedRules, iterations);
