@@ -68,8 +68,8 @@ class MySeaweed extends THREE.Object3D {
       iterations = 3,
       length = 0.16,
       angle = Math.PI / 8,
-      lodDistance = 25,
-      midLodDistance = 8,
+      lodDistance = 50,
+      midLodDistance = 30,
       pruneDepth = 1,
       swayAmp = 0.12,
       swaySpeed = 1.0,
@@ -78,7 +78,7 @@ class MySeaweed extends THREE.Object3D {
     } = params;
 
     // create geometries
-    const geomDetail = new THREE.CylinderGeometry(0.006, 0.010, length, 6);
+    const geomDetail = new THREE.CylinderGeometry(0.04, 0.04, length, 6);
     const geomMid    = new THREE.CylinderGeometry(0.007, 0.011, length, 4);
 
     // random green color

@@ -67,14 +67,15 @@ class MyApp  {
 
         // Free-fly (perspective "normal")
         const free = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
-        free.position.set(8, 6, 8)
+        free.position.set(0, 10, 15)
         free.lookAt(0,0,0)
         this.cameras['FreeFly'] = free
 
         // Underwater (baixa e perto do chão)
-        const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
-        underwater.position.set(0.5, 0.8, 2.0)
-        underwater.lookAt(0,0.2,0)
+    const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
+    underwater.position.set(0.5, 0.8, 2.0)
+    // initial placeholder; will be aligned to submarine's forward when Underwater is activated
+    underwater.lookAt(1.5, 0.8, 2.0);
         this.cameras['Underwater'] = underwater
 
         // Fixed aquarium view (estática, mais afastada)

@@ -1,329 +1,270 @@
 import * as THREE from 'three';
 
+/**
+ * MySubmarine - Simple submarine with glass cockpit dome
+ */
 class MySubmarine extends THREE.Object3D {
     constructor(params = {}) {
         super();
 
         const {
             scale = 1.0,
-            color = 0x2a4a5a,
+            color = 0xf4a142,
             enableLights = true,
-            propellerSpeed = 3.0
+            propellerSpeed = 2.0
         } = params;
 
         // Materials
         this.materials = {
             hull: new THREE.MeshStandardMaterial({
                 color: color,
+                metalness: 0.6,
+                roughness: 0.4
+            }),
+            glass: new THREE.MeshStandardMaterial({
+                color: 0xaaccdd,
+                metalness: 0.0,
+                roughness: 0.95,
+                transparent: false,
+            }),
+            propeller: new THREE.MeshStandardMaterial({
+                color: 0x333333,
+                metalness: 0.9,
+                roughness: 0.3
+            }),
+            accent: new THREE.MeshStandardMaterial({
+                color: 0x2a2a2a,
                 metalness: 0.7,
                 roughness: 0.3
             }),
-            windows: new THREE.MeshStandardMaterial({
-                color: 0x88ccff,
-                metalness: 0.9,
-                roughness: 0.1,
-                transparent: true,
-                opacity: 0.6,
-                emissive: 0x4488aa,
-                emissiveIntensity: 0.3
-            }),
-            propeller: new THREE.MeshStandardMaterial({
-                color: 0xccaa44,
-                metalness: 0.8,
-                roughness: 0.2
-            }),
             periscope: new THREE.MeshStandardMaterial({
                 color: 0x556677,
-                metalness: 0.6,
-                roughness: 0.4
+                metalness: 0.5,
+                roughness: 0.5
             })
         };
 
-
         // Animation state
         this.propellerSpeed = propellerSpeed;
-        this._periscopeExtended = false;
-        this._periscopeHeight = 0;
-        this._targetPeriscopeHeight = 0;
 
-        // Build submarine components
-        this.detailedGroup = new THREE.Group();
-        this.buildDetailedSubmarine(scale, enableLights);
+        // Movement state (world-units and radians)
+        this.heading = 0;                 // yaw angle around Y (radians), 0 means +X
+        this.forwardSpeed = 0;            // horizontal speed along heading (units/s)
+        this.verticalSpeed = 0;           // vertical speed (units/s), + up
 
-        this.midGroup = new THREE.Group();
-        this.buildMidSubmarine(scale);
+        // Tunables (tuned for clearer response on taps)
+        this.maxForwardSpeed = 5.0;
+        this.forwardAccel = 3.5;          // W/S acceleration (can go reverse)
+        this.turnSpeed = Math.PI * 1.2;   // A/D turn rate (rad/s)
+        this.maxVerticalSpeed = 2.0;
+        this.verticalAccel = 2.0;         // P/L acceleration
+        this.linearDamping = 0.25;        // passive slowdown when no input
+        this.verticalDamping = 0.25;
 
-        this.simpleGroup = new THREE.Group();
-        this.buildSimpleSubmarine(scale);
+        // Input state
+        this._input = {
+            incFwd: 0,   // W
+            decFwd: 0,   // S
+            turnLeft: 0, // A
+            turnRight: 0,// D
+            incUp: 0,    // P
+            decUp: 0     // L
+        };
 
-        // LOD setup
-        const lod = new THREE.LOD();
-        lod.addLevel(this.detailedGroup, 0);
-        lod.addLevel(this.midGroup, 50);
-        lod.addLevel(this.simpleGroup, 100);
-        this.add(lod);
-        this.lod = lod;
+        // Build submarine
+        this.buildSubmarine(scale, enableLights);
+
+        // Hook keyboard controls (optional simple local listener)
+        this._onKeyDown = (e) => {
+            const key = e.key;
+            const k = key.toLowerCase();
+            // WASD + P/L
+            if (k === 'w') this._input.incFwd = 1;
+            if (k === 's') this._input.decFwd = 1;
+            if (k === 'a') this._input.turnLeft = 1;
+            if (k === 'd') this._input.turnRight = 1;
+            if (k === 'p') this._input.incUp = 1;
+            if (k === 'l') this._input.decUp = 1;
+        };
+        this._onKeyUp = (e) => {
+            const key = e.key;
+            const k = key.toLowerCase();
+            if (k === 'w') this._input.incFwd = 0;
+            if (k === 's') this._input.decFwd = 0;
+            if (k === 'a') this._input.turnLeft = 0;
+            if (k === 'd') this._input.turnRight = 0;
+            if (k === 'p') this._input.incUp = 0;
+            if (k === 'l') this._input.decUp = 0;
+        };
+        if (typeof window !== 'undefined') {
+            window.addEventListener('keydown', this._onKeyDown);
+            window.addEventListener('keyup', this._onKeyUp);
+        }
     }
 
-    buildDetailedSubmarine(scale, enableLights) {
-        const group = this.detailedGroup;
+    buildSubmarine(scale) {
 
-        // Main hull (elongated ellipsoid)
-        const hullLength = 8 * scale;
-        const hullRadius = 1 * scale;
-        const hullGeometry = new THREE.SphereGeometry(hullRadius, 32, 16);
-        hullGeometry.scale(hullLength / 2, 1, 1);
-        const hull = new THREE.Mesh(hullGeometry, this.materials.hull);
-        group.add(hull);
+        // Main hull body (cylindrical with rounded ends)
+        const hullLength = 4 * scale;
+        const hullRadius = 0.8 * scale;
+        
+        // Central hull cylinder
+        const hullBodyGeometry = new THREE.CylinderGeometry(hullRadius, hullRadius, hullLength, 16);
+        hullBodyGeometry.rotateZ(Math.PI / 2);
+        const hullBody = new THREE.Mesh(hullBodyGeometry, this.materials.hull);
+        hullBody.position.x = -0.5 * scale;
+        this.add(hullBody);
 
-        // Nose cone (streamlined front)
-        const noseGeometry = new THREE.ConeGeometry(hullRadius * 0.9, hullLength * 0.3, 16);
-        noseGeometry.rotateZ(-Math.PI / 2);
-        const nose = new THREE.Mesh(noseGeometry, this.materials.hull);
-        nose.position.x = hullLength / 2 + hullLength * 0.15;
-        group.add(nose);
+        // Glass cockpit dome (front sphere)
+        const domeRadius = 1.0 * scale;
+        const domeGeometry = new THREE.SphereGeometry(hullRadius, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+        const dome = new THREE.Mesh(domeGeometry, this.materials.glass);
+        dome.position.x = hullLength / 2 + 0.3 * scale -0.8;
+        dome.rotation.z = -Math.PI / 2;
+        this.add(dome);
 
-        // Tail section (rear cone)
-        const tailGeometry = new THREE.ConeGeometry(hullRadius * 0.6, hullLength * 0.25, 16);
-        tailGeometry.rotateZ(Math.PI / 2);
-        const tail = new THREE.Mesh(tailGeometry, this.materials.hull);
-        tail.position.x = -hullLength / 2 - hullLength * 0.125;
-        group.add(tail);
+        // Cockpit base ring (connects dome to hull)
+        const ringGeometry = new THREE.TorusGeometry(hullRadius, 0.08 * scale, 8, 16);
+        ringGeometry.rotateY(Math.PI / 2);
+        const ring = new THREE.Mesh(ringGeometry, this.materials.accent);
+        ring.position.x = hullLength / 2 + 0.3 * scale -0.8;
+        this.add(ring);
 
-        // Conning tower (sail)
-        const towerWidth = 1.2 * scale;
-        const towerHeight = 1.5 * scale;
-        const towerDepth = 0.6 * scale;
-        const towerGeometry = new THREE.BoxGeometry(towerWidth, towerHeight, towerDepth);
-        towerGeometry.scale(1, 1, 1);
+        // Rear cone (engine section)
+        const rearConeGeometry = new THREE.ConeGeometry(hullRadius, hullLength * 0.6, 16);
+        rearConeGeometry.rotateZ(Math.PI / 2);
+        const rearCone = new THREE.Mesh(rearConeGeometry, this.materials.hull);
+        rearCone.position.x = -hullLength / 2 - hullLength * 0.3 - 0.5 * scale;
+        this.add(rearCone);
+
+
+        // Side stabilizers
+        const sideFinsGeometry = new THREE.BoxGeometry(0.6 * scale, 0.08 * scale, 0.8 * scale);
+        const leftFin = new THREE.Mesh(sideFinsGeometry, this.materials.hull);
+        leftFin.position.set(-2.2 * scale, 0, hullRadius * 0.9);
+        leftFin.rotation.y = Math.PI / 12;
+        this.add(leftFin);
+
+        const rightFin = new THREE.Mesh(sideFinsGeometry, this.materials.hull);
+        rightFin.position.set(-2.2 * scale, 0, -hullRadius * 0.9);
+        rightFin.rotation.y = -Math.PI / 12;
+        this.add(rightFin);
+
+        // Conning tower (sail) on top of the hull
+        const towerHeight = 0.9 * scale;
+        const towerTopRadius = 0.2 * scale;
+        const towerBottomRadius = 0.3 * scale;
+        const towerGeometry = new THREE.CylinderGeometry(towerTopRadius, towerBottomRadius, towerHeight, 16);
         const tower = new THREE.Mesh(towerGeometry, this.materials.hull);
-        tower.position.set(hullLength * 0.1, hullRadius + towerHeight / 2, 0);
-        group.add(tower);
+        // place tower roughly near center-top of hull
+        const towerX = -0.3 * scale; // slight offset towards front
+        tower.position.set(towerX + 0.3, hullRadius + towerHeight / 2, 0);
+        this.add(tower);
 
-        // Tower top (streamlined cap)
-        const towerCapGeometry = new THREE.BoxGeometry(towerWidth, towerHeight * 0.2, towerDepth);
-        towerCapGeometry.scale(0.8, 1, 0.8);
-        const towerCap = new THREE.Mesh(towerCapGeometry, this.materials.hull);
-        towerCap.position.set(hullLength * 0.1, hullRadius + towerHeight + towerHeight * 0.1, 0);
-        group.add(towerCap);
+        // Periscope on top of the tower
+        const periscopeRadius = 0.05 * scale;
+        const periscopeLength = 0.8 * scale;
+        const periscopeGeometry = new THREE.CylinderGeometry(periscopeRadius, periscopeRadius, periscopeLength, 12);
+        const periscope = new THREE.Mesh(periscopeGeometry, this.materials.periscope);
+        periscope.position.y = periscopeLength / 2;
 
-        // Periscope (retractable)
+        // Periscope head (horizontal viewing head)
+        const headGeom = new THREE.BoxGeometry(0.18 * scale, 0.10 * scale, 0.30 * scale);
+        const head = new THREE.Mesh(headGeom, this.materials.periscope);
+        head.position.set(0, periscopeLength, 0);
+
         const periscopeGroup = new THREE.Group();
-        const periscopeRadius = 0.08 * scale;
-        const periscopeLength = 1.5 * scale;
-        const periscopeGeometry = new THREE.CylinderGeometry(periscopeRadius, periscopeRadius, periscopeLength, 8);
-        const periscopeMesh = new THREE.Mesh(periscopeGeometry, this.materials.periscope);
-        periscopeMesh.position.y = periscopeLength / 2;
-        periscopeGroup.add(periscopeMesh);
+        periscopeGroup.add(periscope);
+        periscopeGroup.add(head);
+        periscopeGroup.position.set(towerX + 0.3, hullRadius + towerHeight, 0);
+        this.add(periscopeGroup);
 
-        // Periscope head
-        const periscopeHeadGeometry = new THREE.BoxGeometry(periscopeRadius * 3, periscopeRadius * 1.5, periscopeRadius * 2);
-        const periscopeHead = new THREE.Mesh(periscopeHeadGeometry, this.materials.periscope);
-        periscopeHead.position.y = periscopeLength;
-        periscopeGroup.add(periscopeHead);
-
-        periscopeGroup.position.set(hullLength * 0.15, hullRadius + towerHeight, 0);
-        group.add(periscopeGroup);
-        this.periscopeGroup = periscopeGroup;
-
-        // Windows (viewports)
-        const windowPositions = [
-            { x: hullLength * 0.35, y: hullRadius * 0.5, z: hullRadius * 0.7 },
-            { x: hullLength * 0.35, y: hullRadius * 0.5, z: -hullRadius * 0.7 },
-            { x: hullLength * 0.25, y: hullRadius * 0.3, z: hullRadius * 0.8 },
-            { x: hullLength * 0.25, y: hullRadius * 0.3, z: -hullRadius * 0.8 }
-        ];
-        const windowGeometry = new THREE.SphereGeometry(0.15 * scale, 16, 16);
-        windowPositions.forEach(pos => {
-            const window = new THREE.Mesh(windowGeometry, this.materials.windows);
-            window.position.set(pos.x, pos.y, pos.z);
-            group.add(window);
-        });
-
-        // Dorsal fin (top stabilizer)
-        const dorsalFinGeometry = new THREE.BoxGeometry(1.0 * scale, 0.8 * scale, 0.1 * scale);
-        const dorsalFin = new THREE.Mesh(dorsalFinGeometry, this.materials.hull);
-        dorsalFin.position.set(-hullLength * 0.25, hullRadius + 0.4 * scale, 0);
-        dorsalFin.rotation.x = -Math.PI / 6;
-        group.add(dorsalFin);
-
-        // Horizontal stabilizers (tail fins)
-        const tailFinGeometry = new THREE.BoxGeometry(0.6 * scale, 0.05 * scale, 1.2 * scale);
-        const tailFinLeft = new THREE.Mesh(tailFinGeometry, this.materials.hull);
-        tailFinLeft.position.set(-hullLength * 0.45, hullRadius * 0.3, 0);
-        tailFinLeft.rotation.y = Math.PI / 8;
-        group.add(tailFinLeft);
-
-        // Dive planes (front)
-        const divePlaneGeometry = new THREE.BoxGeometry(0.4 * scale, 0.05 * scale, 0.8 * scale);
-        const divePlaneLeft = new THREE.Mesh(divePlaneGeometry, this.materials.hull);
-        divePlaneLeft.position.set(hullLength * 0.2, hullRadius * 0.5, hullRadius * 1.1);
-        divePlaneLeft.rotation.x = -Math.PI / 12;
-        group.add(divePlaneLeft);
-
-        const divePlaneRight = new THREE.Mesh(divePlaneGeometry, this.materials.hull);
-        divePlaneRight.position.set(hullLength * 0.2, hullRadius * 0.5, -hullRadius * 1.1);
-        divePlaneRight.rotation.x = -Math.PI / 12;
-        group.add(divePlaneRight);
-
-        // Main propeller (rear)
+        // Propeller assembly
         const propellerGroup = new THREE.Group();
-        const propellerShaftGeometry = new THREE.CylinderGeometry(0.1 * scale, 0.1 * scale, 0.4 * scale, 8);
-        propellerShaftGeometry.rotateZ(Math.PI / 2);
-        const propellerShaft = new THREE.Mesh(propellerShaftGeometry, this.materials.propeller);
-        propellerGroup.add(propellerShaft);
+
+        // Propeller hub
+        const hubGeometry = new THREE.SphereGeometry(0.2 * scale, 16, 16);
+        const hub = new THREE.Mesh(hubGeometry, this.materials.accent);
+        propellerGroup.add(hub);
 
         // Propeller blades (3 blades)
-        const bladeGeometry = new THREE.BoxGeometry(0.15 * scale, 1.2 * scale, 0.4 * scale);
-        for (let i = 0; i < 3; i++) {
-            const blade = new THREE.Mesh(bladeGeometry, this.materials.propeller);
-            blade.rotation.x = (i * Math.PI * 2) / 3;
-            blade.position.x = 0.15 * scale;
-            propellerGroup.add(blade);
-        }
+        const bladeLength = 1.0 * scale;
+        const bladeWidth = 0.3 * scale;
+        const bladeThickness = 0.12 * scale;
 
-        propellerGroup.position.x = -hullLength * 0.5 - hullLength * 0.2;
-        propellerGroup.rotation.z = Math.PI / 2;
-        group.add(propellerGroup);
+        const bladeGeometry = new THREE.BoxGeometry(bladeThickness, bladeLength, bladeWidth);
+        bladeGeometry.translate(0, bladeLength / 4, 0);
+
+        for (let i = 0; i < 6; i++) {
+        const blade = new THREE.Mesh(bladeGeometry, this.materials.propeller);
+        blade.rotation.z = (i * Math.PI * 2) / 6; 
+        propellerGroup.add(blade);
+        }
+      
+
+        // Posicionar o propeller no fim do casco
+        propellerGroup.position.x = -hullLength / 2 - hullLength * 0.6 - 0.5 * scale;
+        propellerGroup.rotation.y = Math.PI/2;
+        this.add(propellerGroup);
         this.mainPropeller = propellerGroup;
 
-        // Secondary propeller (counter-rotating, slightly offset)
-        const propellerGroup2 = propellerGroup.clone();
-        propellerGroup2.position.x = -hullLength * 0.5 - hullLength * 0.18;
-        propellerGroup2.scale.set(0.7, 0.7, 0.7);
-        group.add(propellerGroup2);
-        this.secondaryPropeller = propellerGroup2;
-
-        // Navigation lights
-        if (enableLights) {
-            // Port light (red, left side)
-            const portLightGeometry = new THREE.SphereGeometry(0.1 * scale, 8, 8);
-            const portLightMaterial = new THREE.MeshStandardMaterial({
-                color: 0xff0000,
-                emissive: 0xff0000,
-                emissiveIntensity: 1.0
-            });
-            const portLight = new THREE.Mesh(portLightGeometry, portLightMaterial);
-            portLight.position.set(hullLength * 0.3, hullRadius * 0.5, hullRadius * 0.9);
-            group.add(portLight);
-
-            // Starboard light (green, right side)
-            const starboardLightMaterial = new THREE.MeshStandardMaterial({
-                color: 0x00ff00,
-                emissive: 0x00ff00,
-                emissiveIntensity: 1.0
-            });
-            const starboardLight = new THREE.Mesh(portLightGeometry, starboardLightMaterial);
-            starboardLight.position.set(hullLength * 0.3, hullRadius * 0.5, -hullRadius * 0.9);
-            group.add(starboardLight);
-
-            // Add point lights for illumination
-            const portPointLight = new THREE.PointLight(0xff0000, 0.5, 5);
-            portPointLight.position.copy(portLight.position);
-            group.add(portPointLight);
-
-            const starboardPointLight = new THREE.PointLight(0x00ff00, 0.5, 5);
-            starboardPointLight.position.copy(starboardLight.position);
-            group.add(starboardPointLight);
+     
+        // Hull accent bands
+        const bandGeometry = new THREE.TorusGeometry(hullRadius + 0.02 * scale, 0.05 * scale, 8, 16);
+        bandGeometry.rotateY(Math.PI / 2);
+        for (let i = 0; i < 3; i++) {
+            const band = new THREE.Mesh(bandGeometry, this.materials.accent);
+            band.position.x = -0.5 * scale + (i - 1) * 1.2 * scale;
+            this.add(band);
         }
-
-        // Ballast tanks (external details)
-        const ballastGeometry = new THREE.CylinderGeometry(0.15 * scale, 0.15 * scale, hullLength * 0.6, 8);
-        ballastGeometry.rotateZ(Math.PI / 2);
-        const ballastLeft = new THREE.Mesh(ballastGeometry, this.materials.hull);
-        ballastLeft.position.set(0, -hullRadius * 0.8, hullRadius * 0.6);
-        group.add(ballastLeft);
-
-        const ballastRight = ballastLeft.clone();
-        ballastRight.position.z = -hullRadius * 0.6;
-        group.add(ballastRight);
-
-        // Antennas (on tower)
-        const antennaGeometry = new THREE.CylinderGeometry(0.03 * scale, 0.03 * scale, 0.6 * scale, 6);
-        const antenna1 = new THREE.Mesh(antennaGeometry, this.materials.periscope);
-        antenna1.position.set(hullLength * 0.05, hullRadius + towerHeight + 0.3 * scale, towerDepth * 0.3);
-        group.add(antenna1);
-
-        const antenna2 = antenna1.clone();
-        antenna2.position.z = -towerDepth * 0.3;
-        group.add(antenna2);
-    }
-
-    buildMidSubmarine(scale) {
-        const group = this.midGroup;
-
-        // Simplified hull
-        const hullLength = 8 * scale;
-        const hullRadius = 1 * scale;
-        const hullGeometry = new THREE.CapsuleGeometry(hullRadius, hullLength, 8, 16);
-        hullGeometry.rotateZ(Math.PI / 2);
-        const hull = new THREE.Mesh(hullGeometry, this.materials.hull);
-        group.add(hull);
-
-        // Simplified conning tower
-        const towerGeometry = new THREE.BoxGeometry(1.2 * scale, 1.5 * scale, 0.6 * scale);
-        const tower = new THREE.Mesh(towerGeometry, this.materials.hull);
-        tower.position.set(hullLength * 0.1, hullRadius + 0.75 * scale, 0);
-        group.add(tower);
-
-        // Simplified propeller
-        const propellerGeometry = new THREE.CylinderGeometry(0.6 * scale, 0.6 * scale, 0.2 * scale, 6);
-        propellerGeometry.rotateZ(Math.PI / 2);
-        const propeller = new THREE.Mesh(propellerGeometry, this.materials.propeller);
-        propeller.position.x = -hullLength * 0.6;
-        group.add(propeller);
-        this.midPropeller = propeller;
-    }
-
-    buildSimpleSubmarine(scale) {
-        const group = this.simpleGroup;
-
-        // Very simple representation
-        const hullLength = 8 * scale;
-        const hullRadius = 1 * scale;
-        const simpleGeometry = new THREE.CapsuleGeometry(hullRadius, hullLength, 4, 8);
-        simpleGeometry.rotateZ(Math.PI / 2);
-        const simple = new THREE.Mesh(simpleGeometry, this.materials.hull);
-        group.add(simple);
-    }
-
-    /**
-     * Toggle periscope extension
-     */
-    togglePeriscope() {
-        this._periscopeExtended = !this._periscopeExtended;
-        this._targetPeriscopeHeight = this._periscopeExtended ? 1.0 : 0;
     }
 
     /**
      * Update submarine animations
      * @param {number} deltaTime - Time since last frame in seconds
-     * @param {number} elapsedTime - Total elapsed time in seconds
      */
-    update(deltaTime, elapsedTime) {
+    update(deltaTime) {
+        // 1) Handle input -> adjust speeds and heading
+        const fAxis = this._input.incFwd - this._input.decFwd; // +1 W, -1 S
+        const tAxis = this._input.turnRight - this._input.turnLeft; // +1 D, -1 A
+        const vAxis = this._input.incUp - this._input.decUp; // +1 P, -1 L
 
-        // Rotate main propeller
+        // Forward speed (allow reverse with S)
+        this.forwardSpeed += fAxis * this.forwardAccel * deltaTime;
+        this.forwardSpeed = Math.max(-this.maxForwardSpeed, Math.min(this.forwardSpeed, this.maxForwardSpeed));
+        // Passive damping when no forward input
+        if (fAxis === 0) {
+            const sign = Math.sign(this.forwardSpeed);
+            const mag = Math.max(0, Math.abs(this.forwardSpeed) - this.linearDamping * this.maxForwardSpeed * deltaTime * 0.5);
+            this.forwardSpeed = sign * mag;
+        }
+
+        // Heading change (yaw)
+        this.heading += tAxis * this.turnSpeed * deltaTime;
+
+        // Vertical speed (+ up)
+        this.verticalSpeed += vAxis * this.verticalAccel * deltaTime;
+        this.verticalSpeed = Math.max(-this.maxVerticalSpeed, Math.min(this.verticalSpeed, this.maxVerticalSpeed));
+        if (vAxis === 0) {
+            const signV = Math.sign(this.verticalSpeed);
+            const magV = Math.max(0, Math.abs(this.verticalSpeed) - this.verticalDamping * deltaTime);
+            this.verticalSpeed = signV * magV;
+        }
+
+            this.rotation.y = this.heading;
+            this.translateX(this.forwardSpeed * deltaTime);
+            this.position.y += this.verticalSpeed * deltaTime;
+
         if (this.mainPropeller) {
-            this.mainPropeller.rotation.y += this.propellerSpeed * deltaTime;
+            this.mainPropeller.rotation.z += this.propellerSpeed * deltaTime;
         }
 
-        // Counter-rotate secondary propeller
-        if (this.secondaryPropeller) {
-            this.secondaryPropeller.rotation.y -= this.propellerSpeed * 0.8 * deltaTime;
+        // Rotate side thrusters (slower)
+        if (this.sideThruster1) {
+            this.sideThruster1.rotation.x += this.propellerSpeed * 0.5 * deltaTime;
         }
-
-        // Mid LOD propeller
-        if (this.midPropeller) {
-            this.midPropeller.rotation.x += this.propellerSpeed * deltaTime;
-        }
-
-        // Animate periscope extension/retraction
-        if (this.periscopeGroup && Math.abs(this._periscopeHeight - this._targetPeriscopeHeight) > 0.01) {
-            const extendSpeed = 0.5; // units per second
-            const diff = this._targetPeriscopeHeight - this._periscopeHeight;
-            const step = Math.sign(diff) * Math.min(Math.abs(diff), extendSpeed * deltaTime);
-            this._periscopeHeight += step;
-            this.periscopeGroup.position.y = this.periscopeGroup.position.y + step;
+        if (this.sideThruster2) {
+            this.sideThruster2.rotation.x -= this.propellerSpeed * 0.5 * deltaTime;
         }
     }
 
@@ -334,7 +275,6 @@ class MySubmarine extends THREE.Object3D {
     setPropellerSpeed(speed) {
         this.propellerSpeed = speed;
     }
-
 }
 
 export { MySubmarine };

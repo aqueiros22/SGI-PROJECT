@@ -62,6 +62,9 @@ class MyContents  {
             freq: 1.5,    // vertical frequency
             angleDeg: 45  // wind direction in degrees
         }
+
+        // camera follow mode to better visualize submarine movement
+        this.followSubmarine = true;
     }
 
     // polygon mode apply
@@ -126,19 +129,19 @@ class MyContents  {
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // seaweed plants
-        const s1 = new MySeaweed({ iterations: 3, length: 0.16 });
+        const s1 = new MySeaweed({ iterations: 4, length: 0.16 });
         s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 3, length: 0.14 });
+        const s2 = new MySeaweed({ iterations: 4, length: 0.14 });
         s2.position.set(1.8, 1.0, -1.5);
-        const s3 = new MySeaweed({ iterations: 3, length: 0.16 });
-        s3.position.set(-2.5, 1.1, -0.8);
-        const s4 = new MySeaweed({ iterations: 3, length: 0.18 });
+        const s3 = new MySeaweed({ iterations: 4, length: 0.16 });
+        s3.position.set(-1, 1.1, -0.8);
+        const s4 = new MySeaweed({ iterations: 4, length: 0.18 });
         s4.position.set(3.5, 0.9, 1.2);
-        const s5 = new MySeaweed({ iterations: 3, length: 0.14 });
+        const s5 = new MySeaweed({ iterations: 4, length: 0.14 });
         s5.position.set(0.0, 1.3, -2.0);
-        const s6 = new MySeaweed({ iterations: 3, length: 0.16 });
+        const s6 = new MySeaweed({ iterations: 4, length: 0.16 });
         s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 3, length: 0.16 });
+        const s7 = new MySeaweed({ iterations: 4, length: 0.16 });
         s7.position.set(2.2, 1.2, 2.8);
         this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
@@ -288,9 +291,15 @@ class MyContents  {
         if (name === 'Underwater') {
             this.app.scene.fog = new THREE.Fog(new THREE.Color(0x153b4a), 5, 30)
             this.app.scene.background = new THREE.Color(0x0e2330)
+            // First-person mode: disable orbit controls so A/D não rodam a câmara
+            if (this.app.controls) this.app.controls.enabled = false;
+            // default cockpit offset (local space of the submarine): a bit forward and slightly above center
+            this._uwCockpitLocal = new THREE.Vector3(2.2, 0.2, 0);
         } else {
             this.app.scene.fog = null
             this.app.scene.background = new THREE.Color(0x101010)
+            this._uwCockpitLocal = null;
+            if (this.app.controls) this.app.controls.enabled = true;
         }
     }
     
@@ -328,7 +337,7 @@ class MyContents  {
     }
 
     update() {
-        this.count += 1;
+                this.count += 1;
         if (this.count === 120 && this.boxMaterial) {
           this.boxMaterial.color.setRGB(0, 1, 1);
         }
@@ -340,6 +349,12 @@ class MyContents  {
 
         // animate coral and seaweed sway (time in seconds) and apply global wind params
         const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+        // compute real delta time for consistent motion
+        if (this._lastTime === undefined) this._lastTime = t;
+        let deltaTime = t - this._lastTime;
+        // clamp to avoid big jumps when tab becomes active
+        deltaTime = Math.max(0, Math.min(deltaTime, 0.1));
+        this._lastTime = t;
         const ang = THREE.MathUtils.degToRad(this.wind.angleDeg);
         const windX = Math.cos(ang), windY = Math.sin(ang);
         if (this.coralsGroup) {
@@ -377,10 +392,23 @@ class MyContents  {
             });
         }
 
-        // Update submarine animations (propellers, periscope, sway)
+        // Update submarine (movement, propellers)
         if (this.submarine && typeof this.submarine.update === 'function') {
-            const deltaTime = 1 / 60; // approximate delta time
             this.submarine.update(deltaTime, t);
+        }
+
+        // Underwater camera: first-person do piloto
+        if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Underwater') {
+            const cam = this.app.activeCamera;
+            const sub = this.submarine;
+            const cockpitLocal = this._uwCockpitLocal || new THREE.Vector3(2.2, 0.2, 0);
+            // world position of cockpit
+            const worldPos = sub.localToWorld(cockpitLocal.clone());
+            // compute a point slightly à frente no referencial local (+X) para olhar
+            const aheadWorld = sub.localToWorld(cockpitLocal.clone().add(new THREE.Vector3(1.0, 0, 0)));
+            // smooth camera motion and look
+            cam.position.lerp(worldPos, 0.25);
+            cam.lookAt(aheadWorld);
         }
     }
 }
