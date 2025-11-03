@@ -8,6 +8,7 @@ import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
 import { MyCoral2 } from './objects/MyCoral2.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
+import { MySubmarine } from './objects/MySubmarine.js';
 
 /**
  *  This class contains the contents of out application
@@ -168,6 +169,13 @@ class MyContents  {
         b4.position.set(-2, 4.0, -3.0);
 
         this.bubblesGroup.add(b1, b2, b3, b4);
+
+        // create submarine
+
+        const submarine = new MySubmarine();
+        submarine.position.set(0, 5, 10);
+        this.app.scene.add(submarine);
+        this.submarine = submarine;
 
         // create fish: one flock (many small fish) + 4 individual path-followers
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
@@ -338,6 +346,12 @@ class MyContents  {
                 if (!child) return;
                 if (typeof child.update === 'function') child.update(t, activeCam);
             });
+        }
+
+        // Update submarine animations (propellers, periscope, sway)
+        if (this.submarine && typeof this.submarine.update === 'function') {
+            const deltaTime = 1 / 60; // approximate delta time
+            this.submarine.update(deltaTime, t);
         }
     }
 }
