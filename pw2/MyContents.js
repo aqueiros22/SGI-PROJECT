@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MyAxis } from './MyAxis.js';
 
 import { MyFish } from './objects/MyFish.js';
+import { MyFlock } from './objects/MyFlock.js';
 import { MyTerrainSegment } from './objects/MyTerrainSegment.js';
 import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
@@ -128,10 +129,42 @@ class MyContents  {
 
         this.bubblesGroup.add(b1, b2)
 
-        // peixe
-        const fish = new MyFish()
-        fish.position.set(4, 4.5, 0);
-        this.fishGroup.add(fish)
+        this.individualLODDistance = 20.0;
+
+        const now = performance.now() / 1000;
+
+        function generatePath(center, radius, points = 8, duration = 8, height = 0.6) {
+            const keyframes = [];
+            for (let i = 0; i < points; i++) {
+                const a = (i / points) * Math.PI * 2;
+                const x = center.x + Math.cos(a) * radius + (Math.random() - 0.5) * 0.3;
+                const z = center.z + Math.sin(a) * radius + (Math.random() - 0.5) * 0.3;
+                const y = center.y +    Math.sin(a * 2 + Math.random()) * (height * 0.5) + (Math.random() - 0.5) * 0.2;
+                const t = (i / points) * duration;
+                keyframes.push({ time: t, pos: [x, y, z] });
+            }
+            keyframes.push({ time: duration, pos: keyframes[0].pos });
+            return keyframes;
+        }
+
+    this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 1.4, 0), spread: 2.2 });
+    this.fishGroup.add(this.flock);
+
+    for (let i = 0; i < 4; i++) {
+        const center = new THREE.Vector3(
+            1.0 + (i - 1.5) * 1.4,
+            1.6 + (Math.random() - 0.5) * 0.4,
+            (i - 1.5) * 0.6
+        );
+        const path = generatePath(center, 0.9 + Math.random() * 0.6, 8, 8 + Math.random() * 4, 0.5);
+        const bodyColor = Math.floor(Math.random() * 0xffffff);
+        const finColor = Math.floor(Math.random() * 0xffffff);
+        const fish = new MyFish(1.2, bodyColor, 0.6, finColor);
+        fish.setPath(path, true, now + Math.random() * 2);
+        fish.rotation.y = (Math.random() - 0.5) * 0.5;
+        this.fishGroup.add(fish);
+    }
+        
     }
 
     /**
@@ -235,6 +268,12 @@ class MyContents  {
           this.boxMesh.position.y = this.boxDisplacement.y;
           this.boxMesh.position.z = this.boxDisplacement.z;
         }
+                const t = performance.now() / 1000;
+                if (this.flock && typeof this.flock.setCamera === 'function') this.flock.setCamera(this.app && this.app.activeCamera);
+                this.fishGroup.children.forEach(child => {
+                    if (!child) return;
+                    if (typeof child.update === 'function') child.update(t, this.app && this.app.activeCamera);
+                });
     }
 }
 
