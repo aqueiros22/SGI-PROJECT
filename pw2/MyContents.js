@@ -7,6 +7,7 @@ import { MyHeightmapTerrain } from './objects/MyHeightmapTerrain.js';
 import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
 import { MyCoral2 } from './objects/MyCoral2.js';
+import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
 
@@ -50,6 +51,7 @@ class MyContents  {
         this.terrainGroup = new THREE.Group()
         this.rocksGroup   = new THREE.Group()
         this.coralsGroup  = new THREE.Group()
+        this.seaweedsGroup = new THREE.Group()
         this.bubblesGroup = new THREE.Group()
         this.fishGroup    = new THREE.Group()
 
@@ -123,7 +125,22 @@ class MyContents  {
         c5.position.set(-1.5, 1, -2.5);
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
-
+        // seaweed plants
+        const s1 = new MySeaweed({ iterations: 3, length: 0.16 });
+        s1.position.set(-1.0, 1.2, 1.8);
+        const s2 = new MySeaweed({ iterations: 3, length: 0.14 });
+        s2.position.set(1.8, 1.0, -1.5);
+        const s3 = new MySeaweed({ iterations: 3, length: 0.16 });
+        s3.position.set(-2.5, 1.1, -0.8);
+        const s4 = new MySeaweed({ iterations: 3, length: 0.18 });
+        s4.position.set(3.5, 0.9, 1.2);
+        const s5 = new MySeaweed({ iterations: 3, length: 0.14 });
+        s5.position.set(0.0, 1.3, -2.0);
+        const s6 = new MySeaweed({ iterations: 3, length: 0.16 });
+        s6.position.set(-3.5, 1.0, 0.5);
+        const s7 = new MySeaweed({ iterations: 3, length: 0.16 });
+        s7.position.set(2.2, 1.2, 2.8);
+        this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
         // bolhas 
         const b1 = new MyBubbleGroup({
@@ -256,6 +273,7 @@ class MyContents  {
         this.app.scene.add(this.terrainGroup)
         this.app.scene.add(this.rocksGroup)
         this.app.scene.add(this.coralsGroup)
+        this.app.scene.add(this.seaweedsGroup)
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
 
@@ -320,12 +338,23 @@ class MyContents  {
           this.boxMesh.position.z = this.boxDisplacement.z;
         }
 
-        // animate coral sway (time in seconds) and apply global wind params
+        // animate coral and seaweed sway (time in seconds) and apply global wind params
         const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
         const ang = THREE.MathUtils.degToRad(this.wind.angleDeg);
         const windX = Math.cos(ang), windY = Math.sin(ang);
         if (this.coralsGroup) {
             this.coralsGroup.traverse(o => {
+                if (typeof o.updateSway === 'function') o.updateSway(t);
+                if (o._swayUniforms) {
+                    o._swayUniforms.uAmp.value = this.wind.amp;
+                    o._swayUniforms.uSpeed.value = this.wind.speed;
+                    o._swayUniforms.uFreq.value = this.wind.freq;
+                    o._swayUniforms.uWindDir.value.set(windX, windY);
+                }
+            });
+        }
+        if (this.seaweedsGroup) {
+            this.seaweedsGroup.traverse(o => {
                 if (typeof o.updateSway === 'function') o.updateSway(t);
                 if (o._swayUniforms) {
                     o._swayUniforms.uAmp.value = this.wind.amp;
