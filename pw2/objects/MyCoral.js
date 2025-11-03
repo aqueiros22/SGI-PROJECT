@@ -48,7 +48,11 @@ class MyCoral extends THREE.Object3D {
             angle = Math.PI / 6,
             lodDistance = 30,
             midLodDistance = 10,
-            pruneDepth = 1
+            pruneDepth = 1,
+            // sway params
+            swayAmp = 0.06,        // amplitude in world units
+            swaySpeed = 0.8,       // speed factor
+            swayFreq = 1.5         // vertical frequency (radians per world unit)
         } = params;
 
         const geometry = new THREE.CylinderGeometry(0.015, 0.025, length, 8);
@@ -57,6 +61,53 @@ class MyCoral extends THREE.Object3D {
             roughness: 0.75,
             metalness: 0.2
         });
+
+        // setup sine-wave sway on material via onBeforeCompile (keeps PBR lighting)
+        const maxY = Math.max(0.3, iterations * length);
+        const windAngle = Math.random() * Math.PI * 2;
+        const windDir = new THREE.Vector2(Math.cos(windAngle), Math.sin(windAngle));
+        this._swayUniforms = {
+            uTime: { value: 0 },
+            uAmp: { value: swayAmp },
+            uSpeed: { value: swaySpeed },
+            uFreq: { value: swayFreq },
+            uPhase: { value: Math.random() * Math.PI * 2 },
+            uWindDir: { value: new THREE.Vector2(windDir.x, windDir.y) },
+            uMaxY: { value: maxY }
+        };
+        material.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = this._swayUniforms.uTime;
+            shader.uniforms.uAmp = this._swayUniforms.uAmp;
+            shader.uniforms.uSpeed = this._swayUniforms.uSpeed;
+            shader.uniforms.uFreq = this._swayUniforms.uFreq;
+            shader.uniforms.uPhase = this._swayUniforms.uPhase;
+            shader.uniforms.uWindDir = this._swayUniforms.uWindDir;
+            shader.uniforms.uMaxY = this._swayUniforms.uMaxY;
+
+            shader.vertexShader = shader.vertexShader
+                .replace(
+                    '#include <common>',
+                    `#include <common>
+uniform float uTime; 
+uniform float uAmp; 
+uniform float uSpeed; 
+uniform float uFreq; 
+uniform float uPhase; 
+uniform vec2  uWindDir; 
+uniform float uMaxY;`
+                )
+                .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+// sway deformation based on world height
+vec3 worldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+float h = clamp(worldPos.y / max(uMaxY, 0.0001), 0.0, 1.0);
+float s = sin(uTime * uSpeed + uPhase + worldPos.y * uFreq) * uAmp * h;
+transformed.x += uWindDir.x * s;
+transformed.z += uWindDir.y * s;`
+                );
+        };
+        material.needsUpdate = true;
 
         const lsystemString = generateLSystemString(axiom, stochasticRules, iterations);
 
@@ -100,6 +151,12 @@ class MyCoral extends THREE.Object3D {
         this._lodDistance = lodDistance;
         this._midLodDistance = midLodDistance;
         this._pruneDepth = pruneDepth;
+
+        // expose an updater for animation loop
+        this.updateSway = (t) => {
+            if (!this._swayUniforms) return;
+            this._swayUniforms.uTime.value = t;
+        };
     }
 
     buildCoral(lsystemString, geometry, material, length, angle, targetGroup) {

@@ -40,6 +40,13 @@ class MyGuiInterface  {
         // note that we are using a property from the app 
         cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord");
         cameraFolder.open();
+
+        // Global Current (wind) controls for coral sway
+        const windFolder = this.datgui.addFolder('Current (Sway)');
+        windFolder.add(this.contents.wind, 'speed', 0.1, 2.0, 0.05).name('Speed');
+        windFolder.add(this.contents.wind, 'freq', 0.5, 3.0, 0.05).name('Vertical Freq');
+        windFolder.add(this.contents.wind, 'angleDeg', 0, 360, 1).name('Direction');
+        windFolder.open();
     }
 }
 

@@ -3,7 +3,7 @@ import { MyAxis } from './MyAxis.js';
 
 import { MyFish } from './objects/MyFish.js';
 import { MyFlock } from './objects/MyFlock.js';
-import { MyTerrainSegment } from './objects/MyTerrainSegment.js';
+import { MyHeightmapTerrain } from './objects/MyHeightmapTerrain.js';
 import { MyRock } from './objects/MyRock.js';
 import { MyCoral } from './objects/MyCoral.js';
 import { MyCoral2 } from './objects/MyCoral2.js';
@@ -51,6 +51,14 @@ class MyContents  {
         this.coralsGroup  = new THREE.Group()
         this.bubblesGroup = new THREE.Group()
         this.fishGroup    = new THREE.Group()
+
+        // global sway (wind/current) parameters controlled via GUI
+        this.wind = {
+            amp: 0.06,    // amplitude
+            speed: 0.8,   // speed factor
+            freq: 1.5,    // vertical frequency
+            angleDeg: 45  // wind direction in degrees
+        }
     }
 
     // polygon mode apply
@@ -76,35 +84,43 @@ class MyContents  {
 
     //  seafloor scene
     buildSeafloor() {
-        // terrain (2 segmentos)
-        const t1 = new MyTerrainSegment({ w: 12, d: 12, h: 0.05, color: 0x225566 })
-        t1.position.set(0, 0, 0)
-        this.terrainGroup.add(t1)
+        // heightmap terrain (replaces flat segments)
+        const terrain = new MyHeightmapTerrain({ 
+            width: 50, 
+            depth: 50, 
+            segments: 100,
+            heightScale: 3,
+            seed: 12345  // fixed seed for deterministic terrain
+        });
+        terrain.position.set(0, 0, 0);
+        this.terrainGroup.add(terrain);
+        this.terrain = terrain; // store reference for positioning objects
 
-        const t2 = new MyTerrainSegment({ w: 12, d: 12, h: 0.05, color: 0x1f4a5a })
-        t2.position.set(12, 0, 0)
-        this.terrainGroup.add(t2)
+      
 
         // algumas rochas
-        const r1 = new MyRock({ size: 0.8 }).setPos(-2, 0.4, -1.2)
-        const r2 = new MyRock({ size: 0.6 }).setPos( 1.5, 0.3,  0.5)
-        const r3 = new MyRock({ size: 1.1 }).setPos( 3.0, 0.55, -2.0)
-        this.rocksGroup.add(r1, r2, r3)
+        const r1 = new MyRock({ size: 0.8 });
+        r1.position.set(-2.8, 2.3, -1.2);
+        const r2 = new MyRock({ size: 0.6 });
+        r2.position.set(1.5, 2, 0.5);
+        const r3 = new MyRock({ size: 1.1 });
+        r3.position.set(3.0, 2.3, -2.0);
+        const r4 = new MyRock({ size: 0.7 });
+        r4.position.set(-4.0, 2.4, 2.5);
+        this.rocksGroup.add(r1, r2, r3, r4);
 
-        // alguns corais
-        const c1 = new MyCoral({ iterations: 6, length: 0.15, angle: Math.PI/8 })
-        c1.position.set( -3.0, 0.0,  2.0 )
-        const c2 = new MyCoral({ iterations: 5, length: 0.12, angle: Math.PI/8 })
-        c2.position.set(  0.5, 0.0,  1.5 )
-        const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 })
-        c3.position.set(  2.5, 0.0, -3.5 )
-        const c4 = new MyCoral({ iterations: 7, length: 0.07, angle: Math.PI/8 })
-        c4.position.set(  4.0, 0.0,  2.5 )
-        this.coralsGroup.add(c1, c2, c3, c4);
-
-        const c5 = new MyCoral2()
-        c5.position.set( -1.5, -1, -2.5 )
-        this.coralsGroup.add(c5);
+        // alguns corais 
+        const c1 = new MyCoral({ iterations: 6, length: 0.15, angle: Math.PI/8 });
+        c1.position.set(-3.0, 1.5, 2.0);
+        const c2 = new MyCoral({ iterations: 5, length: 0.12, angle: Math.PI/8 });
+        c2.position.set(0.5, 1.3, 1.5);
+        const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 });
+        c3.position.set(2.5, 1.3, -3.5);
+        const c4 = new MyCoral({ iterations: 7, length: 0.07, angle: Math.PI/8 });
+        c4.position.set(4.0, 0.8, 2.5);
+        const c5 = new MyCoral2();
+        c5.position.set(-1.5, 1, -2.5);
+        this.coralsGroup.add(c1, c2, c3, c4, c5);
 
 
 
@@ -116,7 +132,8 @@ class MyContents  {
             minSeparation: 0.035,
             brightness: 0.7,
             opacity: 0.5
-        }).setPos(-0.5, 0.1, 1.2)
+        });
+        b1.position.set(-0.5, 3, 1.2);
 
         const b2 = new MyBubbleGroup({
             count: 9,
@@ -125,46 +142,37 @@ class MyContents  {
             minSeparation: 0.03,
             brightness: 0.65,
             opacity: 0.55
-        }).setPos(2.0, 0.1, -0.8)
+        });
+        b2.position.set(2.0, 3, -0.8);
 
-        this.bubblesGroup.add(b1, b2)
+        const b3 = new MyBubbleGroup({
+            count: 20,
+            radiusRange: [0.015, 0.04],
+            spread: { x: 0.2, y: 0.7, z: 0.2 },
+            minSeparation: 0.025,
+            brightness: 0.6,
+            opacity: 0.6
+        });
 
-        this.individualLODDistance = 20.0;
+        b3.position.set(0.0, 2.5, 0.0);
 
-        const now = performance.now() / 1000;
+       
+        const b4 = new MyBubbleGroup({
+            count: 15,
+            radiusRange: [0.02, 0.06],
+            spread: { x: 0.1, y: 0.3, z: 0.1 },
+            minSeparation: 0.05,
+            brightness: 0.5,
+            opacity: 0.4
+        });
+        b4.position.set(-2, 4.0, -3.0);
 
-        function generatePath(center, radius, points = 8, duration = 8, height = 0.6) {
-            const keyframes = [];
-            for (let i = 0; i < points; i++) {
-                const a = (i / points) * Math.PI * 2;
-                const x = center.x + Math.cos(a) * radius + (Math.random() - 0.5) * 0.3;
-                const z = center.z + Math.sin(a) * radius + (Math.random() - 0.5) * 0.3;
-                const y = center.y +    Math.sin(a * 2 + Math.random()) * (height * 0.5) + (Math.random() - 0.5) * 0.2;
-                const t = (i / points) * duration;
-                keyframes.push({ time: t, pos: [x, y, z] });
-            }
-            keyframes.push({ time: duration, pos: keyframes[0].pos });
-            return keyframes;
-        }
+        this.bubblesGroup.add(b1, b2, b3, b4);
 
-    this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 1.4, 0), spread: 2.2 });
-    this.fishGroup.add(this.flock);
-
-    for (let i = 0; i < 4; i++) {
-        const center = new THREE.Vector3(
-            1.0 + (i - 1.5) * 1.4,
-            1.6 + (Math.random() - 0.5) * 0.4,
-            (i - 1.5) * 0.6
-        );
-        const path = generatePath(center, 0.9 + Math.random() * 0.6, 8, 8 + Math.random() * 4, 0.5);
-        const bodyColor = Math.floor(Math.random() * 0xffffff);
-        const finColor = Math.floor(Math.random() * 0xffffff);
-        const fish = new MyFish(1.2, bodyColor, 0.6, finColor);
-        fish.setPath(path, true, now + Math.random() * 2);
-        fish.rotation.y = (Math.random() - 0.5) * 0.5;
-        this.fishGroup.add(fish);
-    }
-        
+        // peixe
+        const fish = new MyFish()
+        fish.position.set(4, 4.5, 0);
+        this.fishGroup.add(fish)
     }
 
     /**
@@ -268,12 +276,22 @@ class MyContents  {
           this.boxMesh.position.y = this.boxDisplacement.y;
           this.boxMesh.position.z = this.boxDisplacement.z;
         }
-                const t = performance.now() / 1000;
-                if (this.flock && typeof this.flock.setCamera === 'function') this.flock.setCamera(this.app && this.app.activeCamera);
-                this.fishGroup.children.forEach(child => {
-                    if (!child) return;
-                    if (typeof child.update === 'function') child.update(t, this.app && this.app.activeCamera);
-                });
+
+        // animate coral sway (time in seconds) and apply global wind params
+        const t = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+        const ang = THREE.MathUtils.degToRad(this.wind.angleDeg);
+        const windX = Math.cos(ang), windY = Math.sin(ang);
+        if (this.coralsGroup) {
+            this.coralsGroup.traverse(o => {
+                if (typeof o.updateSway === 'function') o.updateSway(t);
+                if (o._swayUniforms) {
+                    o._swayUniforms.uAmp.value = this.wind.amp;
+                    o._swayUniforms.uSpeed.value = this.wind.speed;
+                    o._swayUniforms.uFreq.value = this.wind.freq;
+                    o._swayUniforms.uWindDir.value.set(windX, windY);
+                }
+            });
+        }
     }
 }
 
