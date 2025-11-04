@@ -65,6 +65,13 @@ class MyContents  {
 
         // camera follow mode to better visualize submarine movement
         this.followSubmarine = true;
+
+    // HUD cache refs
+    this._hud = { el: null, speed: null, depth: null, heading: null };
+    // Depth reference (set when entering Submarine camera)
+    this._depthRefY = null;
+    // Desired initial HUD depth when entering Submarine camera
+    this._depthStartAt = 100; // units
     }
 
     // polygon mode apply
@@ -122,7 +129,7 @@ class MyContents  {
         c2.position.set(0.5, 1.3, 1.5);
         const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 });
         c3.position.set(2.5, 1.3, -3.5);
-        const c4 = new MyCoral({ iterations: 7, length: 0.07, angle: Math.PI/8 });
+        const c4 = new MyCoral({ iterations: 6, length: 0.1, angle: Math.PI/8 });
         c4.position.set(4.0, 0.8, 2.5);
         const c5 = new MyCoral2();
         c5.position.set(-1.5, 1, -2.5);
@@ -288,19 +295,39 @@ class MyContents  {
     }
 
     onCameraChanged(name) {
-        if (name === 'Underwater') {
+        if (name === 'Submarine') {
             this.app.scene.fog = new THREE.Fog(new THREE.Color(0x153b4a), 5, 30)
             this.app.scene.background = new THREE.Color(0x0e2330)
-            // First-person mode: disable orbit controls so A/D não rodam a câmara
+
             if (this.app.controls) this.app.controls.enabled = false;
-            // default cockpit offset (local space of the submarine): a bit forward and slightly above center
+   
             this._uwCockpitLocal = new THREE.Vector3(2.2, 0.2, 0);
+            // set depth reference so initial HUD depth reads `_depthStartAt`
+            const curY = (this.submarine && this.submarine.position) ? this.submarine.position.y : 0;
+            this._depthRefY = curY + (this._depthStartAt || 0);
+            // show HUD overlay
+            this._ensureHudRefs();
+            if (this._hud.el) this._hud.el.classList.remove('hidden');
         } else {
             this.app.scene.fog = null
             this.app.scene.background = new THREE.Color(0x101010)
             this._uwCockpitLocal = null;
+            this._depthRefY = null;
             if (this.app.controls) this.app.controls.enabled = true;
+            // hide HUD overlay
+            this._ensureHudRefs();
+            if (this._hud.el) this._hud.el.classList.add('hidden');
         }
+    }
+
+    // Cache DOM references for HUD elements
+    _ensureHudRefs() {
+        if (this._hud && this._hud.el) return;
+        const el = (typeof document !== 'undefined') ? document.getElementById('hud') : null;
+        const speed = (typeof document !== 'undefined') ? document.getElementById('hud-speed') : null;
+        const depth = (typeof document !== 'undefined') ? document.getElementById('hud-depth') : null;
+        const heading = (typeof document !== 'undefined') ? document.getElementById('hud-heading') : null;
+        this._hud = { el, speed, depth, heading };
     }
     
     updateDiffusePlaneColor(value) {
@@ -397,8 +424,8 @@ class MyContents  {
             this.submarine.update(deltaTime, t);
         }
 
-        // Underwater camera: first-person do piloto
-        if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Underwater') {
+        // Submarine camera: first-person do piloto + HUD
+        if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Submarine') {
             const cam = this.app.activeCamera;
             const sub = this.submarine;
             const cockpitLocal = this._uwCockpitLocal || new THREE.Vector3(2.2, 0.2, 0);
@@ -409,6 +436,22 @@ class MyContents  {
             // smooth camera motion and look
             cam.position.lerp(worldPos, 0.25);
             cam.lookAt(aheadWorld);
+
+            // Update HUD values
+            this._ensureHudRefs();
+            if (this._hud.el) {
+                const spd = (sub.forwardSpeed !== undefined) ? Math.abs(sub.forwardSpeed) : 0;
+                // Depth increases when descending: use reference Y captured on camera switch
+                const refY = (typeof this._depthRefY === 'number') ? this._depthRefY : (sub.position ? sub.position.y : 0);
+                const dep = Math.max(0, refY - (sub.position ? sub.position.y : 0));
+                const hdgRad = (sub.heading !== undefined) ? sub.heading : sub.rotation.y || 0;
+                let hdgDeg = THREE.MathUtils.radToDeg(hdgRad);
+                // normalize to 0..360
+                hdgDeg = ((hdgDeg % 360) + 360) % 360;
+                if (this._hud.speed) this._hud.speed.textContent = spd.toFixed(1);
+                if (this._hud.depth) this._hud.depth.textContent = dep.toFixed(1);
+                if (this._hud.heading) this._hud.heading.textContent = Math.round(hdgDeg).toString();
+            }
         }
     }
 }

@@ -20,3 +20,67 @@ body {
     font-size: 20px; 
     z-index: 1000; 
 }
+
+/* Submarine HUD overlay */
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2000;
+    color: #48e2ff;
+    font-family: 'Courier New', Courier, monospace;
+    text-shadow: 0 0 6px rgba(72, 226, 255, 0.6);
+}
+
+#hud.hidden { display: none; }
+
+#hud .hud-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.0) 35%, rgba(0,0,0,0.45) 58%, rgba(0,0,0,0.85) 82%);
+}
+
+#hud .hud-reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 140px;
+    height: 140px;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(72, 226, 255, 0.5);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(72, 226, 255, 0.3) inset;
+}
+
+#hud .hud-reticle::before,
+#hud .hud-reticle::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(72, 226, 255, 0.35);
+}
+
+/* horizontal line */
+#hud .hud-reticle::before {
+    width: 120px;
+    height: 2px;
+}
+/* vertical line */
+#hud .hud-reticle::after {
+    width: 2px;
+    height: 120px;
+}
+
+#hud .hud-info {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    background: rgba(0, 20, 30, 0.3);
+    border: 1px solid rgba(72, 226, 255, 0.35);
+    border-radius: 6px;
+    padding: 10px 12px;
+    line-height: 1.4;
+    font-size: 14px;
+}

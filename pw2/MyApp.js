@@ -27,7 +27,7 @@ class MyApp  {
         this.controls = null
         this.gui = null
         this.axis = null
-        this.contents == null
+        this.contents = null
     }
     /**
      * initializes the application
@@ -71,12 +71,11 @@ class MyApp  {
         free.lookAt(0,0,0)
         this.cameras['FreeFly'] = free
 
-        // Underwater (baixa e perto do chão)
-    const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
-    underwater.position.set(0.5, 0.8, 2.0)
-    // initial placeholder; will be aligned to submarine's forward when Underwater is activated
-    underwater.lookAt(1.5, 0.8, 2.0);
-        this.cameras['Underwater'] = underwater
+        // Submarine view (perspective, firtst-person)
+        const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
+        underwater.position.set(0.5, 0.8, 2.0)
+        underwater.lookAt(1.5, 0.8, 2.0);
+    this.cameras['Submarine'] = underwater
 
         // Fixed aquarium view (estática, mais afastada)
         const fixed = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
@@ -193,8 +192,10 @@ class MyApp  {
             this.contents.update()
         }
 
-        // required if controls.enableDamping or controls.autoRotate are set to true
-        this.controls.update();
+        // update orbit controls only when enabled (disabled in Underwater view)
+        if (this.controls && this.controls.enabled) {
+            this.controls.update();
+        }
 
         // render the scene
         this.renderer.render(this.scene, this.activeCamera);
