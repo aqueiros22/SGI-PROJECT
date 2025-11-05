@@ -1,97 +1,88 @@
 import * as THREE from 'three';
 import { setupSway } from '../shaders/Sway.js';
 
-// l-system rules for seaweed with more branches on the stem
-const seaweedRules = {
-  X: [
-    { prob: 0.40, rule: 'F[+X][-X]F[+X]' },
-    { prob: 0.30, rule: 'F[+X][-X]F[&X]' },
-    { prob: 0.20, rule: 'FF[+X][-X]' },
-    { prob: 0.10, rule: 'F[+X]F[-X]F' }
-  ],
-  F: [
-    { prob: 0.70, rule: 'FF' },
-    { prob: 0.20, rule: 'F'  },
-    { prob: 0.10, rule: 'F[+F]' }
-  ]
-};
+// Simple easing to smooth curve shape
+function easeOutQuad(t) {
+  return 1 - (1 - t) * (1 - t);
+}
 
-function applyStochasticRule(char, rules) {
-  const arr = rules[char];
-  if (!arr) return char;
-  let r = Math.random();
-  for (const { prob, rule } of arr) {
-    r -= prob;
-    if (r <= 0) return rule;
+// Generates a single frond (leaf-like ribbon)
+function createFrondGeometry({
+  height = 0.8,
+  segments = 20,
+  baseWidth = 0.1,
+  tipWidth = 0.02,
+  pathAmp = 0.15,
+  freq = 1.5,
+  twist = 0.4
+}) {
+  const pos = [], uv = [], idx = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const y = t * height;
+    const e = easeOutQuad(t);
+
+    // Center curve
+    const x = Math.sin(freq * t * Math.PI) * pathAmp * e;
+    const z = Math.cos(freq * t * Math.PI * 0.8) * pathAmp * 0.5 * e;
+
+    const w = THREE.MathUtils.lerp(baseWidth, tipWidth, t) * 0.5;
+    const ang = twist * t;
+    const dx = Math.cos(ang) * w;
+    const dz = Math.sin(ang) * w;
+
+    // Two vertices per row
+    pos.push(x - dx, y, z - dz, x + dx, y, z + dz);
+    uv.push(0, t, 1, t);
   }
-  return char;
-}
 
-function generateLSystemString(axiom, rules, iterations) {
-  let s = axiom;
-  for (let i = 0; i < iterations; i++) {
-    let next = '';
-    for (let j = 0; j < s.length; j++) next += applyStochasticRule(s[j], rules);
-    s = next;
+  // Connect quads
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    idx.push(a, b, d, a, d, c);
   }
-  return s;
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
-// shared helper vectors
-const AX_X = new THREE.Vector3(1,0,0);
-const AX_Y = new THREE.Vector3(0,1,0);
-const AX_Z = new THREE.Vector3(0,0,1);
-const TMP_Q = new THREE.Quaternion();
-const TMP_V = new THREE.Vector3();
-
-const pickTiltAxis = () => (Math.random() > 0.5 ? AX_X : AX_Z);
-
-function turn(quat, axis, radians) {
-  return quat.multiply(TMP_Q.setFromAxisAngle(axis, radians));
-}
-
-// move forward one segment, return start position and direction
-function stepForward(turtle, length) {
-  const dir = TMP_V.set(0, length, 0).applyQuaternion(turtle.quaternion);
-  if (dir.y < 0.5 * length) dir.y = 0.5 * length;
-  const start = turtle.position.clone();
-  turtle.position.add(dir);
-  return [start, dir];
-}
-
+// Main seaweed object
 class MySeaweed extends THREE.Object3D {
   constructor(params = {}) {
     super();
 
     const {
-      axiom = 'X',
-      iterations = 3,
+      iterations = 4,
       length = 0.16,
-      angle = Math.PI / 8,
-      lodDistance = 50,
-      midLodDistance = 30,
-      pruneDepth = 1,
       swayAmp = 0.12,
       swaySpeed = 1.0,
       swayFreq = 2.0,
-      greenHue = 0.25 + Math.random() * 0.15
+      greenHue = 0.25 + Math.random() * 0.15,
+      spread = 0.22
     } = params;
 
-    // create geometries
-    const geomDetail = new THREE.CylinderGeometry(0.04, 0.04, length, 6);
-    const geomMid    = new THREE.CylinderGeometry(0.007, 0.011, length, 4);
+    const totalH = Math.max(0.35, iterations * length * 1.25);
 
-    // random green color
     const color = new THREE.Color().setHSL(
       greenHue,
-      0.6 + Math.random() * 0.3,
-      0.3 + Math.random() * 0.25
+      0.65 + Math.random() * 0.25,
+      0.28 + Math.random() * 0.2
     );
 
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.1 });
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.85,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
 
-    // setup sway using reusable shader module
-    this._swayUniforms = setupSway(material, {
+    // Apply sway shader
+    this._swayUniforms = setupSway(mat, {
       amp: swayAmp,
       speed: swaySpeed,
       freq: swayFreq,
@@ -99,108 +90,38 @@ class MySeaweed extends THREE.Object3D {
       length
     });
 
-    // generate l-system string
-    const lsys = generateLSystemString(axiom, seaweedRules, iterations);
+    // Create group of fronds
+    const group = new THREE.Group();
+    const count = THREE.MathUtils.randInt(4, 7);
+    const golden = Math.PI * (3 - Math.sqrt(5)); // golden angle
 
-    // lod level 0: full detail
-    const g0 = new THREE.Group();
-    this.buildSeaweed(lsys, geomDetail, material, length, angle, g0);
+    for (let i = 0; i < count; i++) {
+      const geom = createFrondGeometry({
+        height: totalH * THREE.MathUtils.randFloat(0.9, 1.1),
+        segments: 22,
+        baseWidth: THREE.MathUtils.randFloat(0.07, 0.12),
+        tipWidth: THREE.MathUtils.randFloat(0.01, 0.03),
+        pathAmp: THREE.MathUtils.randFloat(totalH * 0.16, totalH * 0.24),
+        freq: THREE.MathUtils.randFloat(1.1, 1.8),
+        twist: THREE.MathUtils.randFloat(0.15, 0.6)
+      });
 
-    // lod level 1: pruned branches
-    const g1 = new THREE.Group();
-    this._geomMidShared = geomMid;
-    this.buildSeaweedPruned(lsys, material, length, angle, g1, pruneDepth);
-
-    // lod level 2: simple trunk only
-    const g2 = new THREE.Group();
-    const totalH = Math.max(0.15, iterations * length * 1.2);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.015, totalH, 4), material);
-    trunk.position.y = totalH * 0.5;
-    g2.add(trunk);
-
-    const lod = new THREE.LOD();
-    lod.addLevel(g0, 0);
-    lod.addLevel(g1, midLodDistance);
-    lod.addLevel(g2, lodDistance);
-    this.add(lod);
-
-    // store references
-    this.lod = lod;
-    this._detailedGroup = g0;
-    this._midGroup = g1;
-    this._simpleGroup = g2;
-    this._lodDistance = lodDistance;
-    this._midLodDistance = midLodDistance;
-    this._pruneDepth = pruneDepth;
-
-    // update animation
-    this.updateSway = (t) => { this._swayUniforms.uTime.value = t; };
-  }
-
-  buildSeaweed(lsystemString, geometry, material, length, angle, targetGroup) {
-    const stack = [];
-    const turtle = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
-
-    for (let i = 0; i < lsystemString.length; i++) {
-      const c = lsystemString[i];
-      if (c === 'F') {
-        const [start, dir] = stepForward(turtle, length);
-        const m = new THREE.Mesh(geometry, material);
-        m.applyQuaternion(turtle.quaternion);
-        m.position.copy(start).addScaledVector(dir, 0.5);
-        targetGroup.add(m);
-        continue;
-      }
-      if (c === '+' || c === '-') {
-        turn(turtle.quaternion, pickTiltAxis(), (c === '+' ? 1 : -1) * angle);
-        continue;
-      }
-      if (c === '&' || c === '^') {
-        turn(turtle.quaternion, AX_Y, (c === '&' ? 1 : -1) * angle * 0.5);
-        continue;
-      }
-      if (c === '[') { stack.push({ p: turtle.position.clone(), q: turtle.quaternion.clone() }); continue; }
-      if (c === ']') {
-        const s = stack.pop();
-        if (s) { turtle.position.copy(s.p); turtle.quaternion.copy(s.q); }
-      }
+      const mesh = new THREE.Mesh(geom, mat);
+      const angle = i * golden;
+      const radius = spread * THREE.MathUtils.randFloat(0.6, 1.1);
+      mesh.position.set(
+        Math.cos(angle) * radius,
+        0,
+        Math.sin(angle) * radius
+      );
+      mesh.rotation.y = (Math.random() - 0.5) * 0.8;
+      group.add(mesh);
     }
-  }
 
-  buildSeaweedPruned(lsystemString, material, length, angle, targetGroup, maxDepth = 1) {
-    const geomMid = this._geomMidShared || new THREE.CylinderGeometry(0.007, 0.011, length, 4);
+    this.add(group);
 
-    const stack = [];
-    let depth = 0;
-    const turtle = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
-
-    for (let i = 0; i < lsystemString.length; i++) {
-      const c = lsystemString[i];
-      if (c === 'F') {
-        const [start, dir] = stepForward(turtle, length);
-        if (depth <= maxDepth) {
-          const m = new THREE.Mesh(geomMid, material);
-          m.applyQuaternion(turtle.quaternion);
-          m.position.copy(start).addScaledVector(dir, 0.5);
-          targetGroup.add(m);
-        }
-        continue;
-      }
-      if (c === '+' || c === '-') {
-        turn(turtle.quaternion, pickTiltAxis(), (c === '+' ? 1 : -1) * angle);
-        continue;
-      }
-      if (c === '&' || c === '^') {
-        turn(turtle.quaternion, AX_Y, (c === '&' ? 1 : -1) * angle * 0.5);
-        continue;
-      }
-      if (c === '[') { stack.push({ p: turtle.position.clone(), q: turtle.quaternion.clone(), d: depth }); depth++; continue; }
-      if (c === ']') {
-        const s = stack.pop();
-        if (s) { turtle.position.copy(s.p); turtle.quaternion.copy(s.q); depth = s.d; }
-        else depth = Math.max(0, depth - 1);
-      }
-    }
+    // Update sway animation
+    this.updateSway = (t) => (this._swayUniforms.uTime.value = t);
   }
 }
 

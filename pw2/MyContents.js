@@ -145,19 +145,19 @@ class MyContents  {
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // seaweed plants
-        const s1 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s1 = new MySeaweed({ iterations: 7, length: 0.4 });
         s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 4, length: 0.14 });
+        const s2 = new MySeaweed({ iterations: 8, length: 0.5 });
         s2.position.set(1.8, 1.0, -1.5);
-        const s3 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s3 = new MySeaweed({ iterations: 6, length: 0.6 });
         s3.position.set(-1, 1.1, -0.8);
-        const s4 = new MySeaweed({ iterations: 4, length: 0.18 });
+        const s4 = new MySeaweed({ iterations: 10, length: 0.3 });
         s4.position.set(3.5, 0.9, 1.2);
-        const s5 = new MySeaweed({ iterations: 4, length: 0.14 });
+        const s5 = new MySeaweed({ iterations: 13, length: 0.4 });
         s5.position.set(0.0, 1.3, -2.0);
-        const s6 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s6 = new MySeaweed({ iterations: 9, length: 0.5 });
         s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s7 = new MySeaweed({ iterations: 5, length: 0.5 });
         s7.position.set(2.2, 1.2, 2.8);
         this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
