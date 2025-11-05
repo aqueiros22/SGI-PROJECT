@@ -66,12 +66,21 @@ class MyContents  {
         // camera follow mode to better visualize submarine movement
         this.followSubmarine = true;
 
-    // HUD cache refs
-    this._hud = { el: null, speed: null, depth: null, heading: null };
-    // Depth reference (set when entering Submarine camera)
-    this._depthRefY = null;
-    // Desired initial HUD depth when entering Submarine camera
-    this._depthStartAt = 100; // units
+        // HUD cache refs
+        this._hud = { 
+            el: null,
+            speed: null, depth: null, heading: null,
+            speedText: null, depthText: null,
+            speedBar: null, depthBar: null,
+            rollPtr: null,
+            warnDepth: null
+        };
+
+        this._depthRefY = null;
+        this._depthStartAt = 100; // units
+        this._depthGaugeMax = 300; 
+        this._rollVis = 0;        
+        this._prevHeading = null;
     }
 
     // polygon mode apply
@@ -323,11 +332,19 @@ class MyContents  {
     // Cache DOM references for HUD elements
     _ensureHudRefs() {
         if (this._hud && this._hud.el) return;
-        const el = (typeof document !== 'undefined') ? document.getElementById('hud') : null;
-        const speed = (typeof document !== 'undefined') ? document.getElementById('hud-speed') : null;
-        const depth = (typeof document !== 'undefined') ? document.getElementById('hud-depth') : null;
-        const heading = (typeof document !== 'undefined') ? document.getElementById('hud-heading') : null;
-        this._hud = { el, speed, depth, heading };
+        const q = (id) => (typeof document !== 'undefined') ? document.getElementById(id) : null;
+        this._hud = {
+            el: q('hud'),
+            speed: q('hud-speed'),
+            depth: q('hud-depth'),
+            heading: q('hud-heading'),
+            speedText: q('hud-speed-text'),
+            depthText: q('hud-depth-text'),
+            speedBar: q('hud-speed-bar'),
+            depthBar: q('hud-depth-bar'),
+            rollPtr: q('hud-roll-pointer'),
+            warnDepth: q('hud-warning-depth')
+        };
     }
     
     updateDiffusePlaneColor(value) {
@@ -440,17 +457,45 @@ class MyContents  {
             // Update HUD values
             this._ensureHudRefs();
             if (this._hud.el) {
+                // base values
                 const spd = (sub.forwardSpeed !== undefined) ? Math.abs(sub.forwardSpeed) : 0;
+                const maxSpd = (typeof sub.maxForwardSpeed === 'number' ? sub.maxForwardSpeed : 5.0);
                 // Depth increases when descending: use reference Y captured on camera switch
                 const refY = (typeof this._depthRefY === 'number') ? this._depthRefY : (sub.position ? sub.position.y : 0);
                 const dep = Math.max(0, refY - (sub.position ? sub.position.y : 0));
-                const hdgRad = (sub.heading !== undefined) ? sub.heading : sub.rotation.y || 0;
+                const hdgRad = (sub.heading !== undefined) ? sub.heading : (sub.rotation ? sub.rotation.y : 0) || 0;
                 let hdgDeg = THREE.MathUtils.radToDeg(hdgRad);
-                // normalize to 0..360
-                hdgDeg = ((hdgDeg % 360) + 360) % 360;
+                hdgDeg = ((hdgDeg % 360) + 360) % 360; // normalize 0..360
+
+                // update text readouts (both mini and gauges)
                 if (this._hud.speed) this._hud.speed.textContent = spd.toFixed(1);
                 if (this._hud.depth) this._hud.depth.textContent = dep.toFixed(1);
                 if (this._hud.heading) this._hud.heading.textContent = Math.round(hdgDeg).toString();
+                if (this._hud.speedText) this._hud.speedText.textContent = spd.toFixed(1);
+                if (this._hud.depthText) this._hud.depthText.textContent = dep.toFixed(1);
+
+                // update bars
+                const spdPct = Math.max(0, Math.min(1, spd / Math.max(0.0001, maxSpd)));
+                const depPct = Math.max(0, Math.min(1, dep / Math.max(1, this._depthGaugeMax)));
+                if (this._hud.speedBar) this._hud.speedBar.style.height = (spdPct * 100).toFixed(0) + '%';
+                if (this._hud.depthBar) this._hud.depthBar.style.height = (depPct * 100).toFixed(0) + '%';
+
+                // estimate roll from heading rate of change for visual flavor
+                if (this._prevHeading === null) this._prevHeading = hdgRad;
+                let dH = hdgRad - this._prevHeading;
+                // wrap to [-PI, PI]
+                dH = Math.atan2(Math.sin(dH), Math.cos(dH));
+                const angVel = deltaTime > 0 ? dH / deltaTime : 0; // rad/s
+                const targetRoll = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(angVel) * 0.5, -30, 30);
+                this._rollVis = THREE.MathUtils.lerp(this._rollVis || 0, targetRoll, 0.15);
+                this._prevHeading = hdgRad;
+                if (this._hud.rollPtr) this._hud.rollPtr.style.transform = `rotate(${(-this._rollVis).toFixed(2)}deg)`;
+
+                // warnings (e.g., deep depth)
+                if (this._hud.warnDepth) {
+                    if (dep > 200) this._hud.warnDepth.classList.add('blink');
+                    else this._hud.warnDepth.classList.remove('blink');
+                }
             }
         }
     }

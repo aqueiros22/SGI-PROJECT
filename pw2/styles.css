@@ -73,14 +73,128 @@ body {
     height: 120px;
 }
 
-#hud .hud-info {
+/* Sonar sweep inside reticle */
+#hud .hud-sonar {
     position: absolute;
-    left: 20px;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(72,226,255,0.35), rgba(72,226,255,0.0) 30% 100%);
+    animation: hud-sweep 3s linear infinite;
+    mix-blend-mode: screen;
+}
+
+@keyframes hud-sweep {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Top bar with roll and heading */
+#hud .hud-top {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+#hud .hud-heading-readout {
+    font-size: 16px;
+    letter-spacing: 1px;
+}
+
+#hud .hud-roll {
+    position: relative;
+    width: 220px;
+    height: 60px;
+}
+
+#hud .hud-roll-arc {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 100%;
+    border-top-left-radius: 220px 100px;
+    border-top-right-radius: 220px 100px;
+    border: 2px solid rgba(72, 226, 255, 0.5);
+    border-bottom: none;
+}
+
+#hud .hud-roll-pointer {
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 10px solid rgba(72, 226, 255, 0.9);
+    transform-origin: 50% calc(100% + 30px);
+}
+
+/* Vertical gauges */
+#hud .hud-gauge {
+    position: absolute;
     bottom: 20px;
-    background: rgba(0, 20, 30, 0.3);
-    border: 1px solid rgba(72, 226, 255, 0.35);
-    border-radius: 6px;
-    padding: 10px 12px;
-    line-height: 1.4;
-    font-size: 14px;
+    width: 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+#hud .hud-speed-gauge { left: 20px; }
+#hud .hud-depth-gauge { right: 20px; }
+
+#hud .hud-gauge-label { font-size: 12px; opacity: 0.9; }
+
+#hud .hud-gauge-track {
+    width: 16px;
+    height: 160px;
+    border: 1px solid rgba(72, 226, 255, 0.4);
+    background: rgba(0, 30, 40, 0.35);
+    box-shadow: inset 0 0 8px rgba(72,226,255,0.15);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+#hud .hud-gauge-fill {
+    width: 100%;
+    height: 0%;
+    background: linear-gradient(to top, rgba(72,226,255,0.7), rgba(72,226,255,0.2));
+}
+
+#hud .hud-gauge-value { font-size: 12px; }
+
+/* Warnings */
+#hud .hud-warnings {
+    position: absolute;
+    right: 20px;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+#hud .hud-warning {
+    padding: 4px 8px;
+    background: rgba(220, 80, 80, 0.15);
+    border: 1px solid rgba(255, 100, 100, 0.4);
+    color: #ffaaaa;
+    font-size: 12px;
+    border-radius: 4px;
+    opacity: 0.0;
+}
+
+#hud .hud-warning.blink {
+    animation: hud-blink 0.8s steps(1) infinite;
+}
+
+@keyframes hud-blink {
+    0%, 49% { opacity: 0.0; }
+    50%, 100% { opacity: 1.0; }
 }
