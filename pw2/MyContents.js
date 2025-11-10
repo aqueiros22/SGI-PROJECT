@@ -170,7 +170,7 @@ class MyContents  {
             brightness: 0.7,
             opacity: 0.5
         });
-        b1.position.set(-0.5, 3, 1.2);
+        b1.position.set(-0.5, 1.5, 1.2);
 
         const b2 = new MyBubbleGroup({
             count: 9,
@@ -180,7 +180,7 @@ class MyContents  {
             brightness: 0.65,
             opacity: 0.55
         });
-        b2.position.set(2.0, 3, -0.8);
+        b2.position.set(2.0, 1.5, -0.8);
 
         const b3 = new MyBubbleGroup({
             count: 20,
@@ -191,7 +191,7 @@ class MyContents  {
             opacity: 0.6
         });
 
-        b3.position.set(0.0, 2.5, 0.0);
+        b3.position.set(0.0, 1.5, 0.0);
 
        
         const b4 = new MyBubbleGroup({
@@ -202,7 +202,7 @@ class MyContents  {
             brightness: 0.5,
             opacity: 0.4
         });
-        b4.position.set(-2, 4.0, -3.0);
+        b4.position.set(-2, 1.5, -3.0);
 
         this.bubblesGroup.add(b1, b2, b3, b4);
 
@@ -421,6 +421,13 @@ class MyContents  {
                     o._swayUniforms.uFreq.value = this.wind.freq;
                     o._swayUniforms.uWindDir.value.set(windX, windY);
                 }
+            });
+        }
+
+        // animate bubble groups (vents): pass deltaTime in seconds
+        if (this.bubblesGroup) {
+            this.bubblesGroup.traverse(o => {
+                if (typeof o.update === 'function') o.update(deltaTime);
             });
         }
 

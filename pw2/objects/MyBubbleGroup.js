@@ -16,18 +16,21 @@ class MyBubbleGroup extends THREE.Object3D {
    */
   constructor(o = {}) {
     super();
-
     const count         = o.count         ?? 8;
     const radiusRange   = o.radiusRange   ?? [0.02, 0.06];
     const spread        = o.spread        ?? { x: 0.2, y: 0.5, z: 0.2 };
     const minSep        = o.minSeparation ?? 0.04;
-    const ascendSpeed   = o.ascendSpeed   ?? 0.25;
+    const ascendSpeed   = o.ascendSpeed   ?? 1;
     const brightness    = o.brightness    ?? 0.6;
     const baseOpacity   = o.opacity       ?? 0.55;
     const baseColor     = o.color         ?? 0xaee9ff;
+    const riseHeight    = o.riseHeight    ?? 20.0;
+    // bubbles spawned per second (0 = only respawn on life/end)
+    const spawnRate     = o.spawnRate     ?? 8.0;
+    const lifeRange     = o.lifeRange     ?? [5, 10];
 
-    // material “partilhado” para grupo (eficiência)
-    const mat = new THREE.MeshPhongMaterial({
+    // template material (we'll clone per-bubble so we can fade independently)
+    const matTemplate = new THREE.MeshPhongMaterial({
       color: baseColor,
       specular: new THREE.Color().setScalar(brightness),
       shininess: 60 + 80 * brightness,
@@ -36,11 +39,12 @@ class MyBubbleGroup extends THREE.Object3D {
       reflectivity: 0.25
     });
 
+    // simple helper to place initial bubbles near the base (avoid overlaps)
     const pts = [];
     const tryPlace = () => {
       for (let t = 0; t < 40; t++) {
         const x = (Math.random() * 2 - 1) * spread.x;
-        const y = (Math.random() * 2 - 1) * spread.y;
+        const y = (Math.random() * 0.5) * spread.y; // near ground
         const z = (Math.random() * 2 - 1) * spread.z;
         let ok = true;
         for (const p of pts) {
@@ -51,39 +55,117 @@ class MyBubbleGroup extends THREE.Object3D {
       return null;
     };
 
-    // cria as bolhas
+    // pool of bubbles with independent materials and state
+    this._bubbles = [];
     for (let i = 0; i < count; i++) {
       const p = tryPlace();
       if (!p) continue;
       pts.push(p);
 
-      // raio aleatório dentro do intervalo
       const r = THREE.MathUtils.lerp(radiusRange[0], radiusRange[1], Math.random());
+      const bubble = new MyBubble({ radius: r, opacity: baseOpacity, color: baseColor });
+      // ensure per-bubble material so we can fade individually
+      bubble.traverse(o => { if (o.isMesh) o.material = matTemplate.clone(); });
 
-      // cada bolha tem a sua própria malha mas reaproveita material
-      const b = new MyBubble({ radius: r, opacity: baseOpacity, color: baseColor });
-      // força uso do material do grupo 
-      b.traverse(o => { if (o.isMesh) o.material = mat; });
+      bubble.position.copy(p);
+      // per-bubble state
+      const life = THREE.MathUtils.lerp(lifeRange[0], lifeRange[1], Math.random());
+      const speed = ascendSpeed * THREE.MathUtils.lerp(0.9, 1.2, Math.random());
+      const drift = new THREE.Vector3((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.08);
+      // pick a random age in [0,life) so bubbles are staggered and create a continuous stream
+      const age = Math.random() * life;
+      const baseY = bubble.position.y;
+      bubble.userData = { age, life, speed, drift, baseY, baseOpacity };
 
-      b.position.copy(p);
-      this.add(b);
+      // position bubble according to its age (so not all start at the same height)
+      bubble.position.y = baseY + speed * age;
+      // set initial opacity and scale according to the chosen age
+      const t0 = Math.min(1, age / Math.max(0.0001, life));
+      const fade0 = 1 - t0;
+      bubble.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = baseOpacity * fade0; });
+      const s0 = 1.0 - 0.25 * t0;
+      bubble.scale.setScalar(s0);
+
+      this._bubbles.push(bubble);
+      this.add(bubble);
     }
 
-    // guarda controlos para futuro (animação de subida, etc.)
     this._ascendSpeed = ascendSpeed;
     this._spread = spread;
-    this._boundsTop = spread.y;
+    this._riseHeight = riseHeight;
+    this._spawnRate = spawnRate;
+    this._spawnAccum = 0;
+    this._maxCount = count;
+    this._lifeRange = lifeRange;
   }
 
-  // chamada futura (podemos ligar isto no loop quando formos animar isto)
   update(dt = 0) {
     if (!dt) return;
-    this.children.forEach(b => {
-      b.position.y += this._ascendSpeed * dt;
-      if (b.position.y > this._boundsTop) {
-        b.position.y = -this._boundsTop; // reaparece em baixo pra reutilizar e isso
+    const riseH = this._riseHeight;
+    const lifeR = this._lifeRange;
+    for (const b of this._bubbles) {
+      const st = b.userData || (b.userData = { age: 0, life: 2, speed: this._ascendSpeed, drift: new THREE.Vector3(), baseY: b.position.y, baseOpacity: 1 });
+      st.age += dt;
+      // vertical motion
+      b.position.y += st.speed * dt;
+      // horizontal drift
+      b.position.x += st.drift.x * dt;
+      b.position.z += st.drift.z * dt;
+
+      const t = Math.min(1, st.age / Math.max(0.0001, st.life));
+      const fade = 1 - t; // linear fade by default
+      b.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = st.baseOpacity * fade; });
+      const s = 1.0 - 0.25 * t;
+      b.scale.setScalar(s);
+
+      // respawn when life ends or reached rise height
+      if (st.age >= st.life || b.position.y >= st.baseY + riseH) {
+        // respawn at base around origin within spread
+        const x = (Math.random() * 2 - 1) * this._spread.x;
+        const z = (Math.random() * 2 - 1) * this._spread.z;
+        b.position.set(x, st.baseY, z);
+        st.age = 0;
+        st.life = THREE.MathUtils.lerp(lifeR[0], lifeR[1], Math.random());
+        st.speed = this._ascendSpeed * THREE.MathUtils.lerp(0.9, 1.2, Math.random());
+        st.drift.set((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.08);
+        // restore
+        b.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = st.baseOpacity; });
+        b.scale.setScalar(1);
       }
-    });
+    }
+
+    // continuous emission: spawn new bubbles at the configured rate by resetting the oldest
+    if (this._spawnRate > 0 && this._bubbles.length > 0) {
+      this._spawnAccum += dt;
+      const interval = 1 / this._spawnRate;
+      while (this._spawnAccum >= interval) {
+        this._spawnAccum -= interval;
+        this._spawnOne();
+      }
+    }
+  }
+
+  // reset one bubble (choose the one with largest age so emission looks natural)
+  _spawnOne() {
+    if (!this._bubbles || this._bubbles.length === 0) return;
+    let idx = 0;
+    let maxAge = -Infinity;
+    for (let i = 0; i < this._bubbles.length; i++) {
+      const st = this._bubbles[i].userData;
+      if (st && st.age > maxAge) { maxAge = st.age; idx = i; }
+    }
+    const b = this._bubbles[idx];
+    const st = b.userData;
+    if (!st) return;
+    const x = (Math.random() * 2 - 1) * this._spread.x;
+    const z = (Math.random() * 2 - 1) * this._spread.z;
+    b.position.set(x, st.baseY, z);
+    st.age = 0;
+    st.life = THREE.MathUtils.lerp(this._lifeRange[0], this._lifeRange[1], Math.random());
+    st.speed = this._ascendSpeed * THREE.MathUtils.lerp(0.9, 1.2, Math.random());
+    st.drift.set((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.08);
+    b.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = st.baseOpacity; });
+    b.scale.setScalar(1);
   }
 
   setPos(x, y, z) { this.position.set(x, y, z); return this; }
