@@ -10,6 +10,7 @@ import { MyCoral2 } from './objects/MyCoral2.js';
 import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
+import { MyHydroTermal } from './objects/MyHydroTermal.js';
 
 /**
  *  This class contains the contents of out application
@@ -54,6 +55,7 @@ class MyContents  {
         this.seaweedsGroup = new THREE.Group()
         this.bubblesGroup = new THREE.Group()
         this.fishGroup    = new THREE.Group()
+        this.hydrothermalGroup = new THREE.Group()
 
         // global sway (wind/current) parameters controlled via GUI
         this.wind = {
@@ -203,8 +205,19 @@ class MyContents  {
             opacity: 0.4
         });
         b4.position.set(-2, 1.5, -3.0);
-
         this.bubblesGroup.add(b1, b2, b3, b4);
+
+        // create hydrothermal vents
+
+        const h1 = new MyHydroTermal({
+            scale: 1,
+            moundHeight: 0.5,
+            moundRadius: 0.6,
+            rockCount: 6,
+            color: 0x443322
+        });
+        h1.position.set(0, 5, 0);
+        this.hydrothermalGroup.add(h1);
 
         // create submarine
 
@@ -295,6 +308,7 @@ class MyContents  {
         this.app.scene.add(this.seaweedsGroup)
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
+        //this.app.scene.add(this.hydrothermalGroup)
 
         this.buildSeafloor()
 
