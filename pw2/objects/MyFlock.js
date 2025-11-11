@@ -5,8 +5,13 @@ class MyFlock extends THREE.Group {
   constructor(options = {}) {
     super();
     const count = options.count || 10;
-    this.center = options.center || new THREE.Vector3(0, 1.5, 0);
+    this.center = options.center || new THREE.Vector3(0, 5, 0);
     this.spread = options.spread || 2.0;
+    this.avoidTarget = null; // can be a THREE.Object3D or a THREE.Vector3
+    this.avoidRadius = options.avoidRadius !== undefined ? options.avoidRadius : 1.2;
+    this.avoidStrength = options.avoidStrength !== undefined ? options.avoidStrength : 4.0;
+    // panic factor controls how abruptly velocity is changed (>=1)
+    this.avoidPanic = options.avoidPanic !== undefined ? options.avoidPanic : 2.0;
     
     // boids parameters
     this.separationRadius = options.separationRadius || 0.6;
@@ -30,6 +35,9 @@ class MyFlock extends THREE.Group {
     this.boids = [];
     this.lastTime = null;
   this.camera = null; // camera for LOD updates
+
+    // apply initial derived neighbor radii from spread
+    this._applySpread(this.spread);
 
     for (let i = 0; i < count; i++) {
       // random color
@@ -61,6 +69,17 @@ class MyFlock extends THREE.Group {
   _limit(v, max) {
     const len = v.length();
     if (len > max) v.multiplyScalar(max / len);
+  }
+
+  // derive separation/alignment/cohesion radii from the user-facing `spread` value
+  // The intent: `spread` controls how far apart fish try to stay from each other.
+  _applySpread(spread) {
+    // separation controls the personal space. Keep a sensible minimum.
+    this.separationRadius = Math.max(0.12, spread * 0.25);
+    // alignment is typically a bit larger than separation
+    this.alignmentRadius = Math.max(this.separationRadius * 1.6, this.separationRadius * 2.0);
+    // cohesion covers a larger neighborhood
+    this.cohesionRadius = Math.max(this.separationRadius * 2.5, spread * 0.9);
   }
 
   update(time) {
@@ -157,6 +176,36 @@ class MyFlock extends THREE.Group {
         toCenter.multiplyScalar(0.8);
         b.acceleration.add(toCenter);
       }
+
+      // avoidance: if an avoidance target is set (e.g., submarine), apply
+      // a strong repulsive force that makes fish steer away abruptly.
+      if (this.avoidTarget) {
+        // get world position of target (supports Object3D or Vector3)
+        const targetPos = (this.avoidTarget instanceof THREE.Object3D)
+          ? new THREE.Vector3().setFromMatrixPosition(this.avoidTarget.matrixWorld)
+          : this.avoidTarget;
+        if (targetPos) {
+          const away = new THREE.Vector3().subVectors(b.position, targetPos);
+          const d = away.length();
+          if (d > 1e-6 && d < this.avoidRadius) {
+            away.normalize();
+            // falloff factor (1 at target, 0 at radius)
+            const inv = 1 - d / this.avoidRadius;
+            // compute repulsive force (squared falloff gives sharper near-target push)
+                const repulse = away.multiplyScalar(this.avoidStrength * inv * inv);
+                // cap repulse magnitude so we don't produce extreme accelerations
+                this._limit(repulse, this.maxForce * 2.0);
+                // add to acceleration so steering reacts
+                b.acceleration.add(repulse);
+                // also add a moderated immediate velocity impulse to make reaction feel abrupt
+                const panicScale = Math.min(this.avoidPanic * 0.35, 1.5);
+                const impulse = repulse.clone().multiplyScalar(panicScale);
+                b.velocity.add(impulse);
+                // limit the velocity so fish don't explode
+                this._limit(b.velocity, Math.max(this.maxSpeed * this.avoidPanic, this.maxSpeed));
+          }
+        }
+      }
     }
 
     // integrate
@@ -194,6 +243,29 @@ class MyFlock extends THREE.Group {
 
       // call internal fish update (pass camera so internal LOD can update)
       if (typeof b.fish.update === 'function') b.fish.update(time, this.camera);
+    }
+  }
+
+  // Set flock spread and optionally redistribute members immediately.
+  // If redistribute is true, boids are placed randomly within the new spread
+  // and their velocities are zeroed to avoid teleport/jitter.
+  setSpread(spread, redistribute = false) {
+    this.spread = spread;
+    // update neighbor radii so spread now controls inter-boid spacing
+    this._applySpread(spread);
+    if (!redistribute) return;
+    for (let i = 0; i < this.boids.length; i++) {
+      const b = this.boids[i];
+      const pos = new THREE.Vector3(
+        this.center.x + (Math.random() - 0.5) * this.spread * 2,
+        this.center.y + (Math.random() - 0.5) * (this.spread * 0.4),
+        this.center.z + (Math.random() - 0.5) * this.spread * 2
+      );
+      b.position.copy(pos);
+      if (!b.renderPosition) b.renderPosition = pos.clone();
+      b.renderPosition.copy(pos);
+      if (b.velocity) b.velocity.set(0, 0, 0);
+      if (b.fish) b.fish.position.copy(pos);
     }
   }
 

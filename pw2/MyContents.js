@@ -65,6 +65,10 @@ class MyContents  {
 
         // camera follow mode to better visualize submarine movement
         this.followSubmarine = true;
+    // flock animation and UI-tweakable params (used by GUI)
+    this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
+    this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
+    this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
     }
 
     // polygon mode apply
@@ -218,6 +222,14 @@ class MyContents  {
         // small flock (flock members are created inside MyFlock using MyFish with size param)
         this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 3.0, 0), spread: 2.2 });
         this.fishGroup.add(this.flock);
+
+        // wire avoidance: make flock avoid the submarine
+        if (this.flock) {
+            this.flock.avoidTarget = submarine;
+            this.flock.avoidRadius = 2.2; // how close before fish panic
+            this.flock.avoidStrength = 6.0; // repulsion strength
+            this.flock.avoidPanic = 3.0; // how abruptly velocity is changed
+        }
 
         // four larger individual fish that follow keyframe paths
         for (let i = 0; i < 4; i++) {
@@ -390,6 +402,38 @@ class MyContents  {
                 if (!child) return;
                 if (typeof child.update === 'function') child.update(t, activeCam);
             });
+        }
+
+        // optional flock center animation (orbit) controlled by GUI
+        if (this.flock && this.flockAnim && this.flockAnim.enabled) {
+            const orbitRadius = this.flockAnim.radius;
+            const orbitSpeed = this.flockAnim.speed;
+            const verticalAmp = this.flockAnim.vAmp;
+            // base center around configured center.x/z and a base y
+            const baseX = this.flockCenter.x;
+            const baseZ = this.flockCenter.z;
+            const baseY = this.flockCenter.y;
+            this.flock.center.x = baseX + Math.cos(t * orbitSpeed) * orbitRadius;
+            this.flock.center.z = baseZ + Math.sin(t * orbitSpeed) * orbitRadius;
+            this.flock.center.y = baseY + Math.sin(t * (orbitSpeed * 1.5)) * verticalAmp;
+            // if GUI changed spread/avoid params, keep flock in sync
+            if (this.flockParams) {
+                this.flock.spread = this.flockParams.spread;
+                this.flock.avoidRadius = this.flockParams.avoidRadius;
+                this.flock.avoidStrength = this.flockParams.avoidStrength;
+                this.flock.avoidPanic = this.flockParams.avoidPanic;
+            }
+        } else if (this.flock) {
+            // if not animating, ensure flock center follows GUI fields
+            this.flock.center.x = this.flockCenter.x;
+            this.flock.center.y = this.flockCenter.y;
+            this.flock.center.z = this.flockCenter.z;
+            if (this.flockParams) {
+                this.flock.spread = this.flockParams.spread;
+                this.flock.avoidRadius = this.flockParams.avoidRadius;
+                this.flock.avoidStrength = this.flockParams.avoidStrength;
+                this.flock.avoidPanic = this.flockParams.avoidPanic;
+            }
         }
 
         // Update submarine (movement, propellers)

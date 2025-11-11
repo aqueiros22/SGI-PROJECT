@@ -47,6 +47,28 @@ class MyGuiInterface  {
         windFolder.add(this.contents.wind, 'freq', 0.5, 3.0, 0.05).name('Vertical Freq');
         windFolder.add(this.contents.wind, 'angleDeg', 0, 360, 1).name('Direction');
         windFolder.open();
+
+        // Small flock controls
+        const flockFolder = this.datgui.addFolder('Flock');
+        // ensure initial values exist on contents
+        if (this.contents.flockCenter === undefined) {
+            this.contents.flockCenter = { x: 0.5, y: 3.0, z: 0 };
+        }
+        if (this.contents.flockParams === undefined) {
+            this.contents.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
+        }
+
+        flockFolder.add(this.contents.flockParams, 'spread', 0.5, 8.0, 0.1).name('spread').onChange(v => {
+            if (this.contents.flock) {
+                // prefer a proper API if available so redistribution can be handled safely
+                if (typeof this.contents.flock.setSpread === 'function') {
+                    this.contents.flock.setSpread(v, true);
+                } else {
+                    this.contents.flock.spread = v;
+                }
+            }
+        });
+        flockFolder.open();
     }
 }
 
