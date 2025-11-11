@@ -8,10 +8,10 @@ class MyFlock extends THREE.Group {
     this.center = options.center || new THREE.Vector3(0, 5, 0);
     this.spread = options.spread || 2.0;
     this.avoidTarget = null; // can be a THREE.Object3D or a THREE.Vector3
-    this.avoidRadius = options.avoidRadius !== undefined ? options.avoidRadius : 1.2;
-    this.avoidStrength = options.avoidStrength !== undefined ? options.avoidStrength : 4.0;
-    // panic factor controls how abruptly velocity is changed (>=1)
-    this.avoidPanic = options.avoidPanic !== undefined ? options.avoidPanic : 2.0;
+  this.avoidRadius = options.avoidRadius !== undefined ? options.avoidRadius : 1.2;
+  // single panicFactor controls both repulsive strength and immediacy
+  // higher => stronger repulsion and more abrupt velocity change
+  this.panicFactor = options.panicFactor !== undefined ? options.panicFactor : 3.0;
     
     // boids parameters
     this.separationRadius = options.separationRadius || 0.6;
@@ -192,17 +192,18 @@ class MyFlock extends THREE.Group {
             // falloff factor (1 at target, 0 at radius)
             const inv = 1 - d / this.avoidRadius;
             // compute repulsive force (squared falloff gives sharper near-target push)
-                const repulse = away.multiplyScalar(this.avoidStrength * inv * inv);
-                // cap repulse magnitude so we don't produce extreme accelerations
-                this._limit(repulse, this.maxForce * 2.0);
-                // add to acceleration so steering reacts
-                b.acceleration.add(repulse);
-                // also add a moderated immediate velocity impulse to make reaction feel abrupt
-                const panicScale = Math.min(this.avoidPanic * 0.35, 1.5);
-                const impulse = repulse.clone().multiplyScalar(panicScale);
-                b.velocity.add(impulse);
-                // limit the velocity so fish don't explode
-                this._limit(b.velocity, Math.max(this.maxSpeed * this.avoidPanic, this.maxSpeed));
+            // scale by panicFactor to control both strength and immediacy from one slider
+            const repulse = away.multiplyScalar(this.panicFactor * 1.6 * inv * inv);
+            // cap repulse magnitude so we don't produce extreme accelerations
+            this._limit(repulse, this.maxForce * 2.0);
+            // add to acceleration so steering reacts
+            b.acceleration.add(repulse);
+            // also add a moderated immediate velocity impulse to make reaction feel abrupt
+            const panicScale = Math.min(this.panicFactor * 0.35, 1.5);
+            const impulse = repulse.clone().multiplyScalar(panicScale);
+            b.velocity.add(impulse);
+            // limit the velocity so fish don't explode
+            this._limit(b.velocity, Math.max(this.maxSpeed * this.panicFactor, this.maxSpeed));
           }
         }
       }
@@ -235,9 +236,9 @@ class MyFlock extends THREE.Group {
       // orientation: align +X with velocity, using a smoothed slerp factor
       if (b.velocity.lengthSq() > 1e-6) {
         const dir = b.velocity.clone().normalize();
+        // simple alignment: rotate local +X to match velocity direction
         const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
         const slerpFactor = 1 - Math.exp(-this.orientationSlerp * dt);
-        // slerp the fish quaternion
         b.fish.quaternion.slerp(q, slerpFactor);
       }
 

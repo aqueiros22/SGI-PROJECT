@@ -290,10 +290,17 @@ class MyFish extends THREE.Object3D {
     };
 
     // ---- Keyframe path animation ----
-    this.path = null; // array of {time, pos: THREE.Vector3}
+  this.path = null; // array of {time, pos: THREE.Vector3}
     this.pathDuration = 0;
     this.pathLoop = true;
     this.pathStartTime = 0;
+  // smoothing configuration
+  // positionSmoothing: 0 = no extra smoothing (use spline directly), >0 increases exponential smoothing
+  this.positionSmoothing = 0.0;
+  // orientation slerp speed (higher = faster matching)
+  this.orientationSlerpSpeed = 10.0;
+  // internal render position for optional smoothing
+  this._renderPosition = new THREE.Vector3();
 
     this.setPath = function (keyframes, loop = true, startTime = performance.now() / 1000) {
       if (!keyframes || keyframes.length === 0) {
@@ -304,6 +311,8 @@ class MyFish extends THREE.Object3D {
       this.pathDuration = this.path[this.path.length - 1].time;
       this.pathLoop = loop;
       this.pathStartTime = startTime;
+      // initialize render position to first keyframe for smoothing
+      if (this.path && this.path.length > 0) this._renderPosition.copy(this.path[0].pos);
     };
 
     this.clearPath = function () {
@@ -311,55 +320,88 @@ class MyFish extends THREE.Object3D {
       this.pathDuration = 0;
     };
 
-    this.orientationSlerp = 6.0; // higher -> snappier, lower -> smoother
-    this._lastHeading = new THREE.Vector3(1, 0, 0);
-    this.updatePath = function (time, dt = 1 / 60) {
+    this.updatePath = function (time, dt) {
       if (!this.path) return;
-      let t = time - this.pathStartTime;
-      if (this.pathLoop && this.pathDuration > 0) {
-        t = t % this.pathDuration;
-        if (t < 0) t += this.pathDuration;
+      let elapsed = time - this.pathStartTime;
+      if (this.pathLoop) {
+        elapsed = elapsed % this.pathDuration;
+      } else if (elapsed > this.pathDuration) {
+        elapsed = this.pathDuration;
       }
-      // clamp
-      if (t <= 0) {
-        this.position.copy(this.path[0].pos);
-      } else if (t >= this.pathDuration) {
-        this.position.copy(this.path[this.path.length - 1].pos);
+      // locate segment index
+      const segCount = this.path.length - (this.pathLoop ? 1 : 0);
+      let segIndex = 0;
+      for (let i = 0; i < this.path.length - 1; i++) {
+        if (elapsed >= this.path[i].time && elapsed <= this.path[i + 1].time) {
+          segIndex = i;
+          break;
+        }
+      }
+      const kf0 = this.path[segIndex];
+      const kf1 = this.path[segIndex + 1];
+      const localT = (elapsed - kf0.time) / (kf1.time - kf0.time);
+
+      // helper: Catmull-Rom interpolation (tension=0.5)
+      function catmullRom(p0, p1, p2, p3, u) {
+        // 0.5 * (2p1 + (p2 - p0) * u + (2p0 - 5p1 + 4p2 - p3) * u^2 + ( -p0 + 3p1 -3p2 + p3) * u^3)
+        const u2 = u * u;
+        const u3 = u2 * u;
+        const out = new THREE.Vector3();
+        out.x = 0.5 * (2 * p1.x + (p2.x - p0.x) * u + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3);
+        out.y = 0.5 * (2 * p1.y + (p2.y - p0.y) * u + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3);
+        out.z = 0.5 * (2 * p1.z + (p2.z - p0.z) * u + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * u2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * u3);
+        return out;
+      }
+
+      // analytic tangent of Catmull-Rom spline
+      function catmullRomTangent(p0, p1, p2, p3, u) {
+        // derivative of the formula above
+        const u2 = u * u;
+        const out = new THREE.Vector3();
+        out.x = 0.5 * ((p2.x - p0.x) + 2 * (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u + 3 * (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u2);
+        out.y = 0.5 * ((p2.y - p0.y) + 2 * (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u + 3 * (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u2);
+        out.z = 0.5 * ((p2.z - p0.z) + 2 * (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * u + 3 * (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * u2);
+        return out;
+      }
+
+      // build control points (wrap indices when looping)
+      const N = segCount;
+      const idx0 = ((segIndex - 1) + N) % N;
+      const idx1 = segIndex % N;
+      const idx2 = (segIndex + 1) % N;
+      const idx3 = (segIndex + 2) % N;
+      const p0 = this.path[idx0].pos;
+      const p1 = this.path[idx1].pos;
+      const p2 = this.path[idx2].pos;
+      const p3 = this.path[idx3].pos;
+
+      // compute smoothly interpolated position and tangent
+      const newPos = catmullRom(p0, p1, p2, p3, localT);
+      const tangent = catmullRomTangent(p0, p1, p2, p3, localT);
+
+      // optional render-position smoothing (exponential)
+      if (this.positionSmoothing && this.positionSmoothing > 0) {
+        const p = 1 - Math.exp(-this.positionSmoothing * dt);
+        this._renderPosition.lerp(newPos, p);
+        this.position.copy(this._renderPosition);
       } else {
-        let i = 0;
-        while (i < this.path.length - 1 && !(t >= this.path[i].time && t <= this.path[i + 1].time)) i++;
-        const a = this.path[i];
-        const b = this.path[i + 1];
-        const localT = (t - a.time) / (b.time - a.time);
-        // interpolate position
-        this.position.lerpVectors(a.pos, b.pos, localT);
+        this.position.copy(newPos);
+      }
 
-        const lookAheadOffset = Math.max(0.12, this.pathDuration * 0.02);
-        let lookAheadT = t + lookAheadOffset;
-        if (this.pathLoop && this.pathDuration > 0) {
-          lookAheadT = lookAheadT % this.pathDuration;
-          if (lookAheadT < 0) lookAheadT += this.pathDuration;
-        } else {
-          lookAheadT = Math.min(lookAheadT, this.pathDuration);
+      // orientation using tangent and fixed world-up
+      if (tangent.lengthSq() > 1e-8) {
+        const dir = tangent.clone().normalize();
+        const worldUp = new THREE.Vector3(0, 1, 0);
+        let right = new THREE.Vector3().crossVectors(dir, worldUp);
+        if (right.lengthSq() < 1e-8) {
+          right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1));
         }
-
-        // find lookahead segment
-        let j = 0;
-        while (j < this.path.length - 1 && !(lookAheadT >= this.path[j].time && lookAheadT <= this.path[j + 1].time)) j++;
-        const aa = this.path[j];
-        const bb = this.path[Math.min(j + 1, this.path.length - 1)];
-        const lt = (lookAheadT - aa.time) / Math.max((bb.time - aa.time), 1e-6);
-        const lookPos = new THREE.Vector3().lerpVectors(aa.pos, bb.pos, lt);
-
-        const dir = new THREE.Vector3().subVectors(lookPos, this.position);
-        if (dir.lengthSq() > 1e-6) {
-          dir.normalize();
-          this._lastHeading.lerp(dir, Math.max(0.05, Math.min(0.5, dt * 6)));
-          const stableDir = this._lastHeading.clone().normalize();
-          const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), stableDir);
-          const slerpFactor = 1 - Math.exp(-this.orientationSlerp * dt);
-          this.quaternion.slerp(q, slerpFactor);
-        }
+        right.normalize();
+        const trueUp = new THREE.Vector3().crossVectors(right, dir).normalize();
+        const mat = new THREE.Matrix4().makeBasis(dir, trueUp, right);
+        const q = new THREE.Quaternion().setFromRotationMatrix(mat);
+        const slerpFactor = 1 - Math.exp(-this.orientationSlerpSpeed * dt);
+        this.quaternion.slerp(q, slerpFactor);
       }
     };
 

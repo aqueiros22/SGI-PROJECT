@@ -85,7 +85,8 @@ class MyContents  {
         this._prevHeading = null;
     // flock animation and UI-tweakable params (used by GUI)
     this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
-    this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
+    // combined panicFactor controls both repulsive strength and immediacy
+    this.flockParams = { spread: 2.2, avoidRadius: 2.2, panicFactor: 3.0 };
     this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
     }
 
@@ -233,17 +234,25 @@ class MyContents  {
         // create fish: one flock (many small fish) + 4 individual path-followers
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 
-        // helper: generate a circular-ish path with some vertical variation
+        // Deterministic, periodic path generator.
+        // Uses purely sinusoidal perturbations so position and derivative match at the loop seam.
         function generatePath(center, radius, points = 8, duration = 8, height = 0.6) {
             const keyframes = [];
+            // small radial ripple frequency (integer) to create interesting shape but keep periodicity
+            const rippleFreq = 3;
+            const radialAmp = Math.min(0.2, radius * 0.15);
             for (let i = 0; i < points; i++) {
-                const a = (i / points) * Math.PI * 2;
-                const x = center.x + Math.cos(a) * radius + (Math.random() - 0.5) * 0.3;
-                const z = center.z + Math.sin(a) * radius + (Math.random() - 0.5) * 0.3;
-                const y = center.y + Math.sin(a * 2 + Math.random()) * (height * 0.5) + (Math.random() - 0.5) * 0.2;
+                const a = (i / points) * Math.PI * 2; // angle around circle
+                // radial perturbation is a periodic function of angle -> ensures closure
+                const r = radius + radialAmp * Math.sin(rippleFreq * a);
+                const x = center.x + Math.cos(a) * r;
+                const z = center.z + Math.sin(a) * r;
+                // vertical oscillation is also periodic and matches at endpoints
+                const y = center.y + Math.sin(a * 2) * height * 0.25;
                 const t = (i / points) * duration;
                 keyframes.push({ time: t, pos: [x, y, z] });
             }
+            // close the loop by repeating the first position at the final time
             keyframes.push({ time: duration, pos: keyframes[0].pos });
             return keyframes;
         }
@@ -256,8 +265,7 @@ class MyContents  {
         if (this.flock) {
             this.flock.avoidTarget = submarine;
             this.flock.avoidRadius = 2.2; // how close before fish panic
-            this.flock.avoidStrength = 6.0; // repulsion strength
-            this.flock.avoidPanic = 3.0; // how abruptly velocity is changed
+            this.flock.panicFactor = 3.0; // combined repulsion + panic scale
         }
 
         // four larger individual fish that follow keyframe paths
@@ -485,8 +493,7 @@ class MyContents  {
             if (this.flockParams) {
                 this.flock.spread = this.flockParams.spread;
                 this.flock.avoidRadius = this.flockParams.avoidRadius;
-                this.flock.avoidStrength = this.flockParams.avoidStrength;
-                this.flock.avoidPanic = this.flockParams.avoidPanic;
+                this.flock.panicFactor = this.flockParams.panicFactor;
             }
         } else if (this.flock) {
             // if not animating, ensure flock center follows GUI fields
@@ -496,8 +503,7 @@ class MyContents  {
             if (this.flockParams) {
                 this.flock.spread = this.flockParams.spread;
                 this.flock.avoidRadius = this.flockParams.avoidRadius;
-                this.flock.avoidStrength = this.flockParams.avoidStrength;
-                this.flock.avoidPanic = this.flockParams.avoidPanic;
+                this.flock.panicFactor = this.flockParams.panicFactor;
             }
         }
 
