@@ -10,6 +10,7 @@ import { MyCoral2 } from './objects/MyCoral2.js';
 import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
+import { MyHydroTermal } from './objects/MyHydroTermal.js';
 
 /**
  *  This class contains the contents of out application
@@ -54,6 +55,7 @@ class MyContents  {
         this.seaweedsGroup = new THREE.Group()
         this.bubblesGroup = new THREE.Group()
         this.fishGroup    = new THREE.Group()
+        this.hydrothermalGroup = new THREE.Group()
 
         // global sway (wind/current) parameters controlled via GUI
         this.wind = {
@@ -65,6 +67,22 @@ class MyContents  {
 
         // camera follow mode to better visualize submarine movement
         this.followSubmarine = true;
+
+        // HUD cache refs
+        this._hud = { 
+            el: null,
+            speed: null, depth: null, heading: null,
+            speedText: null, depthText: null,
+            speedBar: null, depthBar: null,
+            rollPtr: null,
+            warnDepth: null
+        };
+
+        this._depthRefY = null;
+        this._depthStartAt = 100; // units
+        this._depthGaugeMax = 300; 
+        this._rollVis = 0;        
+        this._prevHeading = null;
     // flock animation and UI-tweakable params (used by GUI)
     this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
     this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
@@ -126,26 +144,26 @@ class MyContents  {
         c2.position.set(0.5, 1.3, 1.5);
         const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 });
         c3.position.set(2.5, 1.3, -3.5);
-        const c4 = new MyCoral({ iterations: 7, length: 0.07, angle: Math.PI/8 });
+        const c4 = new MyCoral({ iterations: 6, length: 0.1, angle: Math.PI/8 });
         c4.position.set(4.0, 0.8, 2.5);
         const c5 = new MyCoral2();
         c5.position.set(-1.5, 1, -2.5);
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // seaweed plants
-        const s1 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s1 = new MySeaweed({ iterations: 7, length: 0.4 });
         s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 4, length: 0.14 });
+        const s2 = new MySeaweed({ iterations: 8, length: 0.5 });
         s2.position.set(1.8, 1.0, -1.5);
-        const s3 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s3 = new MySeaweed({ iterations: 6, length: 0.6 });
         s3.position.set(-1, 1.1, -0.8);
-        const s4 = new MySeaweed({ iterations: 4, length: 0.18 });
+        const s4 = new MySeaweed({ iterations: 10, length: 0.3 });
         s4.position.set(3.5, 0.9, 1.2);
-        const s5 = new MySeaweed({ iterations: 4, length: 0.14 });
+        const s5 = new MySeaweed({ iterations: 13, length: 0.4 });
         s5.position.set(0.0, 1.3, -2.0);
-        const s6 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s6 = new MySeaweed({ iterations: 9, length: 0.5 });
         s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 4, length: 0.16 });
+        const s7 = new MySeaweed({ iterations: 5, length: 0.5 });
         s7.position.set(2.2, 1.2, 2.8);
         this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
@@ -158,7 +176,7 @@ class MyContents  {
             brightness: 0.7,
             opacity: 0.5
         });
-        b1.position.set(-0.5, 3, 1.2);
+        b1.position.set(-0.5, 1.5, 1.2);
 
         const b2 = new MyBubbleGroup({
             count: 9,
@@ -168,7 +186,7 @@ class MyContents  {
             brightness: 0.65,
             opacity: 0.55
         });
-        b2.position.set(2.0, 3, -0.8);
+        b2.position.set(2.0, 1.5, -0.8);
 
         const b3 = new MyBubbleGroup({
             count: 20,
@@ -179,7 +197,7 @@ class MyContents  {
             opacity: 0.6
         });
 
-        b3.position.set(0.0, 2.5, 0.0);
+        b3.position.set(0.0, 1.5, 0.0);
 
        
         const b4 = new MyBubbleGroup({
@@ -190,9 +208,20 @@ class MyContents  {
             brightness: 0.5,
             opacity: 0.4
         });
-        b4.position.set(-2, 4.0, -3.0);
-
+        b4.position.set(-2, 1.5, -3.0);
         this.bubblesGroup.add(b1, b2, b3, b4);
+
+        // create hydrothermal vents
+
+        const h1 = new MyHydroTermal({
+            scale: 1,
+            moundHeight: 0.5,
+            moundRadius: 0.6,
+            rockCount: 6,
+            color: 0x443322
+        });
+        h1.position.set(0, 5, 0);
+        this.hydrothermalGroup.add(h1);
 
         // create submarine
 
@@ -291,6 +320,7 @@ class MyContents  {
         this.app.scene.add(this.seaweedsGroup)
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
+        //this.app.scene.add(this.hydrothermalGroup)
 
         this.buildSeafloor()
 
@@ -300,19 +330,47 @@ class MyContents  {
     }
 
     onCameraChanged(name) {
-        if (name === 'Underwater') {
+        if (name === 'Submarine') {
             this.app.scene.fog = new THREE.Fog(new THREE.Color(0x153b4a), 5, 30)
             this.app.scene.background = new THREE.Color(0x0e2330)
-            // First-person mode: disable orbit controls so A/D não rodam a câmara
+
             if (this.app.controls) this.app.controls.enabled = false;
-            // default cockpit offset (local space of the submarine): a bit forward and slightly above center
+   
             this._uwCockpitLocal = new THREE.Vector3(2.2, 0.2, 0);
+            // set depth reference so initial HUD depth reads `_depthStartAt`
+            const curY = (this.submarine && this.submarine.position) ? this.submarine.position.y : 0;
+            this._depthRefY = curY + (this._depthStartAt || 0);
+            // show HUD overlay
+            this._ensureHudRefs();
+            if (this._hud.el) this._hud.el.classList.remove('hidden');
         } else {
             this.app.scene.fog = null
             this.app.scene.background = new THREE.Color(0x101010)
             this._uwCockpitLocal = null;
+            this._depthRefY = null;
             if (this.app.controls) this.app.controls.enabled = true;
+            // hide HUD overlay
+            this._ensureHudRefs();
+            if (this._hud.el) this._hud.el.classList.add('hidden');
         }
+    }
+
+    // Cache DOM references for HUD elements
+    _ensureHudRefs() {
+        if (this._hud && this._hud.el) return;
+        const q = (id) => (typeof document !== 'undefined') ? document.getElementById(id) : null;
+        this._hud = {
+            el: q('hud'),
+            speed: q('hud-speed'),
+            depth: q('hud-depth'),
+            heading: q('hud-heading'),
+            speedText: q('hud-speed-text'),
+            depthText: q('hud-depth-text'),
+            speedBar: q('hud-speed-bar'),
+            depthBar: q('hud-depth-bar'),
+            rollPtr: q('hud-roll-pointer'),
+            warnDepth: q('hud-warning-depth')
+        };
     }
     
     updateDiffusePlaneColor(value) {
@@ -392,6 +450,13 @@ class MyContents  {
             });
         }
 
+        // animate bubble groups (vents): pass deltaTime in seconds
+        if (this.bubblesGroup) {
+            this.bubblesGroup.traverse(o => {
+                if (typeof o.update === 'function') o.update(deltaTime);
+            });
+        }
+
         // Update fish and flock animation each frame. Provide camera for LOD checks.
         const activeCam = this.app && this.app.activeCamera;
         if (this.flock && typeof this.flock.setCamera === 'function') {
@@ -441,8 +506,8 @@ class MyContents  {
             this.submarine.update(deltaTime, t);
         }
 
-        // Underwater camera: first-person do piloto
-        if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Underwater') {
+        // Submarine camera: first-person do piloto + HUD
+        if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Submarine') {
             const cam = this.app.activeCamera;
             const sub = this.submarine;
             const cockpitLocal = this._uwCockpitLocal || new THREE.Vector3(2.2, 0.2, 0);
@@ -453,6 +518,50 @@ class MyContents  {
             // smooth camera motion and look
             cam.position.lerp(worldPos, 0.25);
             cam.lookAt(aheadWorld);
+
+            // Update HUD values
+            this._ensureHudRefs();
+            if (this._hud.el) {
+                // base values
+                const spd = (sub.forwardSpeed !== undefined) ? Math.abs(sub.forwardSpeed) : 0;
+                const maxSpd = (typeof sub.maxForwardSpeed === 'number' ? sub.maxForwardSpeed : 5.0);
+                // Depth increases when descending: use reference Y captured on camera switch
+                const refY = (typeof this._depthRefY === 'number') ? this._depthRefY : (sub.position ? sub.position.y : 0);
+                const dep = Math.max(0, refY - (sub.position ? sub.position.y : 0));
+                const hdgRad = (sub.heading !== undefined) ? sub.heading : (sub.rotation ? sub.rotation.y : 0) || 0;
+                let hdgDeg = THREE.MathUtils.radToDeg(hdgRad);
+                hdgDeg = ((hdgDeg % 360) + 360) % 360; // normalize 0..360
+
+                // update text readouts (both mini and gauges)
+                if (this._hud.speed) this._hud.speed.textContent = spd.toFixed(1);
+                if (this._hud.depth) this._hud.depth.textContent = dep.toFixed(1);
+                if (this._hud.heading) this._hud.heading.textContent = Math.round(hdgDeg).toString();
+                if (this._hud.speedText) this._hud.speedText.textContent = spd.toFixed(1);
+                if (this._hud.depthText) this._hud.depthText.textContent = dep.toFixed(1);
+
+                // update bars
+                const spdPct = Math.max(0, Math.min(1, spd / Math.max(0.0001, maxSpd)));
+                const depPct = Math.max(0, Math.min(1, dep / Math.max(1, this._depthGaugeMax)));
+                if (this._hud.speedBar) this._hud.speedBar.style.height = (spdPct * 100).toFixed(0) + '%';
+                if (this._hud.depthBar) this._hud.depthBar.style.height = (depPct * 100).toFixed(0) + '%';
+
+                // estimate roll from heading rate of change for visual flavor
+                if (this._prevHeading === null) this._prevHeading = hdgRad;
+                let dH = hdgRad - this._prevHeading;
+                // wrap to [-PI, PI]
+                dH = Math.atan2(Math.sin(dH), Math.cos(dH));
+                const angVel = deltaTime > 0 ? dH / deltaTime : 0; // rad/s
+                const targetRoll = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(angVel) * 0.5, -30, 30);
+                this._rollVis = THREE.MathUtils.lerp(this._rollVis || 0, targetRoll, 0.15);
+                this._prevHeading = hdgRad;
+                if (this._hud.rollPtr) this._hud.rollPtr.style.transform = `rotate(${(-this._rollVis).toFixed(2)}deg)`;
+
+                // warnings (e.g., deep depth)
+                if (this._hud.warnDepth) {
+                    if (dep > 200) this._hud.warnDepth.classList.add('blink');
+                    else this._hud.warnDepth.classList.remove('blink');
+                }
+            }
         }
     }
 }

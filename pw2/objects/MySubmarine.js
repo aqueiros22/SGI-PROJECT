@@ -79,12 +79,12 @@ class MySubmarine extends THREE.Object3D {
             const key = e.key;
             const k = key.toLowerCase();
             // WASD + P/L
-            if (k === 'w') this._input.incFwd = 1;
-            if (k === 's') this._input.decFwd = 1;
-            if (k === 'a') this._input.turnLeft = 1;
-            if (k === 'd') this._input.turnRight = 1;
-            if (k === 'p') this._input.incUp = 1;
-            if (k === 'l') this._input.decUp = 1;
+            if (k === 'w') this._input.incFwd = 0.5;
+            if (k === 's') this._input.decFwd = 0.5;
+            if (k === 'a') this._input.turnLeft = 0.25;
+            if (k === 'd') this._input.turnRight = 0.25;
+            if (k === 'p') this._input.incUp = 0.1;
+            if (k === 'l') this._input.decUp = 0.1;
         };
         this._onKeyUp = (e) => {
             const key = e.key;
@@ -217,6 +217,52 @@ class MySubmarine extends THREE.Object3D {
             band.position.x = -0.5 * scale + (i - 1) * 1.2 * scale;
             this.add(band);
         }
+
+        // Landing skids (patins) to allow submarine to land on the seabed
+        const landingGear = new THREE.Group();
+
+        // Skid rails (two parallel bars along X)
+        const skidLength = hullLength * 0.8;
+        const skidThickness = 0.10 * scale;
+        const skidWidth = 0.10 * scale;
+        const skidGeometry = new THREE.BoxGeometry(skidLength, skidThickness, skidWidth);
+
+
+        const skidOffsetZ = hullRadius * 0.9 - 0.3;
+        const skidY = -hullRadius - 0.22 * scale + 0.3
+
+
+        const xCenterOffset = -0.5 * scale;
+
+        const leftSkid = new THREE.Mesh(skidGeometry, this.materials.accent);
+        leftSkid.position.set(xCenterOffset, skidY - 0.2, skidOffsetZ);
+        landingGear.add(leftSkid);
+
+        const rightSkid = new THREE.Mesh(skidGeometry, this.materials.accent);
+        rightSkid.position.set(xCenterOffset, skidY - 0.2, -skidOffsetZ);
+        landingGear.add(rightSkid);
+
+        // Support struts (4 short vertical posts connecting hull to skids)
+        const strutRadius = 0.04 * scale;
+        const strutHeight = 0.25 * scale;
+        const strutGeometry = new THREE.CylinderGeometry(strutRadius, strutRadius, strutHeight, 12);
+
+        // Two positions along X (front/back) for each skid
+        const strutXOffsets = [ -hullLength * 0.25, hullLength * 0.25 ];
+        const strutZOffsets = [ skidOffsetZ, -skidOffsetZ ];
+
+        for (const xo of strutXOffsets) {
+            for (const zo of strutZOffsets) {
+                const strut = new THREE.Mesh(strutGeometry, this.materials.accent);
+                const skidTopY = skidY + skidThickness / 2;
+                const centerY = ((-hullRadius) + skidTopY) / 2;
+                strut.position.set(xCenterOffset + xo, centerY, zo);
+                landingGear.add(strut);
+            }
+        }
+
+        this.add(landingGear);
+        this.landingGear = landingGear;
     }
 
     /**
@@ -240,7 +286,7 @@ class MySubmarine extends THREE.Object3D {
         }
 
         // Heading change (yaw)
-        this.heading += tAxis * this.turnSpeed * deltaTime;
+        this.heading -= tAxis * this.turnSpeed * deltaTime;
 
         // Vertical speed (+ up)
         this.verticalSpeed += vAxis * this.verticalAccel * deltaTime;
