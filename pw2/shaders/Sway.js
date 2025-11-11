@@ -4,7 +4,7 @@ import { swayUniformsGLSL, swayBeginVertexGLSL } from './sway.vert.glsl.js';
 // Create a consistent uniforms object used by all materials with sway.
 export function createSwayUniforms({
   amp = 0.06,
-  speed = 0.8,
+  speed = 1.35,
   freq = 1.5,
   iterations = 4,
   length = 0.4,
