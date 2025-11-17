@@ -55,6 +55,11 @@ class MyApp  {
         // Append Renderer to DOM
         document.getElementById("canvas").appendChild( this.renderer.domElement );
 
+        // forward mouse clicks to contents for picking
+        this.renderer.domElement.addEventListener('click', (ev) => {
+            if (this.contents && typeof this.contents.pick === 'function') this.contents.pick(ev);
+        });
+
         // manage window resizes
         window.addEventListener('resize', this.onResize.bind(this), false );
     }

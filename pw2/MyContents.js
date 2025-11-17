@@ -12,6 +12,7 @@ import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
 
 
+
 /**
  *  This class contains the contents of out application
  */
@@ -82,10 +83,15 @@ class MyContents  {
         this._depthGaugeMax = 300; 
         this._rollVis = 0;        
         this._prevHeading = null;
-    // flock animation and UI-tweakable params (used by GUI)
-    this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
-    this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
-    this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
+
+        this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
+        this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
+        this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
+        // Acceleration (BVH) properties
+        this.accelerationEnabled = false; // GUI toggle: use BVH or brute-force
+        this._bvhRoot = null;
+        this._bvhLeafSize = 8; // number of objects per leaf
+        this._bvhNeedsRebuild = true; // mark to rebuild when toggled
     }
 
     // polygon mode apply
@@ -94,6 +100,246 @@ class MyContents  {
         this.app.scene.traverse(obj => {
             if (obj.isMesh && obj.material) obj.material.wireframe = flag
         })
+    }
+
+    setAccelerationEnabled(flag) {
+        this.accelerationEnabled = !!flag;
+        this._bvhNeedsRebuild = true;
+    }
+
+    // Collect meshes from scene and build a simple axis-split BVH over their world bounding boxes
+    buildBVH() {
+        if (!this.app || !this.app.scene) return;
+        // ensure world matrices are up to date
+        this.app.scene.updateMatrixWorld(true);
+
+        const items = [];
+        this.app.scene.traverse(obj => {
+            if (obj && obj.isMesh) {
+                // Ensure geometry bounding boxes are computed for BufferGeometry so BVH can index them
+                if (obj.geometry && obj.geometry.isBufferGeometry) {
+                    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+                }
+                // compute world-space bounding box
+                const bbox = new THREE.Box3();
+                bbox.setFromObject(obj);
+                // skip if invalid
+                if (bbox.isEmpty()) return;
+                // compute centroid
+                const centroid = new THREE.Vector3();
+                bbox.getCenter(centroid);
+                items.push({ mesh: obj, bbox, centroid });
+            }
+        });
+
+        const buildNode = (indices) => {
+            const node = { bbox: new THREE.Box3(), left: null, right: null, indices: null };
+            // compute bbox for this node
+            const tmpBox = new THREE.Box3();
+            let first = true;
+            for (const i of indices) {
+                if (first) { node.bbox.copy(items[i].bbox); first = false; }
+                else node.bbox.union(items[i].bbox);
+            }
+
+            if (indices.length <= this._bvhLeafSize) {
+                node.indices = indices.slice();
+                return node;
+            }
+
+            // compute centroid bounds to choose split axis
+            const cmin = new THREE.Vector3(+Infinity, +Infinity, +Infinity);
+            const cmax = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+            for (const i of indices) {
+                const c = items[i].centroid;
+                cmin.min(c); cmax.max(c);
+            }
+            const ext = new THREE.Vector3().subVectors(cmax, cmin);
+            let axis = 0;
+            if (ext.y > ext.x && ext.y >= ext.z) axis = 1;
+            else if (ext.z > ext.x && ext.z > ext.y) axis = 2;
+
+            // sort indices by centroid along axis
+            indices.sort((a, b) => items[a].centroid.getComponent(axis) - items[b].centroid.getComponent(axis));
+
+            const mid = Math.floor(indices.length / 2);
+            const leftIdx = indices.slice(0, mid);
+            const rightIdx = indices.slice(mid);
+            node.left = buildNode(leftIdx);
+            node.right = buildNode(rightIdx);
+            return node;
+        };
+
+        const allIdx = items.map((_, i) => i);
+        this._bvhItems = items; // keep reference for leaf tests
+        this._bvhRoot = allIdx.length > 0 ? buildNode(allIdx) : null;
+        this._bvhNeedsRebuild = false;
+    }
+
+    // Query BVH for meshes within a sphere (center: Vector3, radius: number)
+    _queryBVHForSphere(center, radius) {
+        const results = [];
+        if (!this._bvhRoot || !this._bvhItems) return results;
+        const r = Math.max(0, radius);
+        const stack = [this._bvhRoot];
+        while (stack.length) {
+            const node = stack.pop();
+            if (!node) continue;
+            // quick reject by bbox vs sphere: if distance from center to box > r, skip
+            const d = node.bbox.distanceToPoint(center);
+            if (d > r) continue;
+            if (node.indices) {
+                for (const idx of node.indices) {
+                    const it = this._bvhItems[idx];
+                    if (!it) continue;
+                    const dist = it.bbox.distanceToPoint(center);
+                    if (dist <= r) results.push(it.mesh);
+                }
+            } else {
+                if (node.left) stack.push(node.left);
+                if (node.right) stack.push(node.right);
+            }
+        }
+        return results;
+    }
+
+    // Query BVH for meshes intersecting a ray (THREE.Ray)
+    _queryBVHForRay(ray) {
+        const results = [];
+        if (!this._bvhRoot || !this._bvhItems) return results;
+        const stack = [this._bvhRoot];
+        while (stack.length) {
+            const node = stack.pop();
+            if (!node) continue;
+            // quick reject: if ray misses node bbox
+            const intersectPt = ray.intersectBox(node.bbox, new THREE.Vector3());
+            if (intersectPt === null) continue;
+            if (node.indices) {
+                for (const idx of node.indices) {
+                    const it = this._bvhItems[idx];
+                    if (!it) continue;
+                    // quick check: ray vs item bbox
+                    const p = ray.intersectBox(it.bbox, new THREE.Vector3());
+                    if (p !== null) results.push(it.mesh);
+                }
+            } else {
+                if (node.left) stack.push(node.left);
+                if (node.right) stack.push(node.right);
+            }
+        }
+        return results;
+    }
+
+    // Picking: handle mouse event, use BVH to accelerate intersection tests, highlight selected mesh
+    pick(event) {
+        if (!this.app || !this.app.renderer || !this.app.activeCamera) return null;
+        const rect = this.app.renderer.domElement.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        const mouse = new THREE.Vector2(x, y);
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, this.app.activeCamera);
+
+        // picking only works when BVH acceleration is enabled
+        if (!this.accelerationEnabled) {
+            console.warn('Picking disabled while BVH/acceleration is off');
+            // clear any selection when picking is disabled
+            this._applySelection(null);
+            return null;
+        }
+
+        // ensure BVH is available if acceleration enabled
+        if (this.accelerationEnabled) {
+            if (this._bvhNeedsRebuild || !this._bvhRoot) this.buildBVH();
+            // get candidate meshes intersecting ray via BVH
+            const candidates = this._queryBVHForRay(raycaster.ray);
+            if (candidates && candidates.length > 0) {
+                const hits = raycaster.intersectObjects(candidates, true);
+                if (hits && hits.length > 0) {
+                    this._applySelection(hits[0].object);
+                    return hits[0];
+                }
+            }
+        }
+
+        // fallback: intersect full scene
+        const hits = raycaster.intersectObjects(this.app.scene.children, true);
+        if (hits && hits.length > 0) {
+            this._applySelection(hits[0].object);
+            return hits[0];
+        }
+
+        // nothing selected -> clear
+        this._applySelection(null);
+        return null;
+    }
+
+    _applySelection(obj) {
+        // restore previous selection
+        if (!this._selected) this._selected = null;
+        if (this._selected && this._selectedMaterials) {
+            try {
+                this._selected.traverse(child => {
+                    if (child && child.isMesh && this._selectedMaterials.has(child.uuid)) {
+                        child.material = this._selectedMaterials.get(child.uuid);
+                    }
+                });
+            } catch (e) { console.warn(e); }
+        }
+        this._selectedMaterials = new Map();
+        this._selected = null;
+
+        if (!obj) return;
+
+        // try to find a top-level parent we consider an entity (boid root, submarine, shark, etc.)
+        let root = obj;
+        while (root && root.parent && root.parent.type !== 'Scene') root = root.parent;
+        if (!root) root = obj;
+
+        // store original materials and apply highlight
+        root.traverse(child => {
+            if (child && child.isMesh) {
+                this._selectedMaterials.set(child.uuid, child.material);
+                try {
+                    const mat = Array.isArray(child.material) ? child.material.map(m => m.clone()) : child.material.clone();
+                    if (mat.emissive !== undefined) {
+                        mat.emissive = mat.emissive || new THREE.Color(0x000000);
+                        mat.emissive.setHex(0x4444ff);
+                    } else if (mat.color) {
+                        mat.color = mat.color || new THREE.Color(0xffffff);
+                        mat.color.lerp(new THREE.Color(0x4444ff), 0.6);
+                    }
+                    child.material = mat;
+                } catch (e) {
+                    // leave original material if cloning fails
+                }
+            }
+        });
+        this._selected = root;
+    }
+
+    // Public helper: get nearby meshes using BVH when enabled, otherwise brute-force
+    getNearbyMeshes(center, radius) {
+        if (this.accelerationEnabled) {
+            if (this._bvhNeedsRebuild || !this._bvhRoot) this.buildBVH();
+            return this._queryBVHForSphere(center, radius);
+        }
+        // brute-force fallback
+        const found = [];
+        if (!this.app || !this.app.scene) return found;
+        this.app.scene.updateMatrixWorld(true);
+        const c = center.clone();
+        const r2 = radius * radius;
+        this.app.scene.traverse(o => {
+            if (o && o.isMesh) {
+                const box = new THREE.Box3();
+                box.setFromObject(o);
+                if (box.isEmpty()) return;
+                const d = box.distanceToPoint(c);
+                if (d <= radius) found.push(o);
+            }
+        });
+        return found;
     }
 
     /**
@@ -219,6 +465,8 @@ class MyContents  {
         this.app.scene.add(submarine);
         this.submarine = submarine;
 
+   
+
         // create fish: one flock (many small fish) + 4 individual path-followers
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
 
@@ -239,11 +487,18 @@ class MyContents  {
 
         // small flock (flock members are created inside MyFlock using MyFish with size param)
         this.flock = new MyFlock({ count: 12, center: new THREE.Vector3(0.5, 3.0, 0), spread: 2.2 });
+        // provide proximity query (uses BVH when acceleration enabled)
+        if (this.flock && typeof this.flock.setProximityQuery === 'function') {
+            this.flock.setProximityQuery((center, radius) => this.getNearbyMeshes(center, radius));
+        }
         this.fishGroup.add(this.flock);
 
         // wire avoidance: make flock avoid the submarine
         if (this.flock) {
-            this.flock.avoidTarget = submarine;
+            // avoid both submarine and shark (if present)
+            const targets = [submarine];
+            if (this.shark) targets.push(this.shark);
+            this.flock.avoidTarget = targets;
             this.flock.avoidRadius = 2.2; // how close before fish panic
             this.flock.avoidStrength = 6.0; // repulsion strength
             this.flock.avoidPanic = 3.0; // how abruptly velocity is changed
@@ -396,6 +651,8 @@ class MyContents  {
 
     update() {
                 this.count += 1;
+        // mark BVH rebuild each frame when acceleration is enabled (keeps BVH correct for dynamic objects)
+        if (this.accelerationEnabled) this._bvhNeedsRebuild = true;
         if (this.count === 120 && this.boxMaterial) {
           this.boxMaterial.color.setRGB(0, 1, 1);
         }
@@ -456,6 +713,7 @@ class MyContents  {
                 if (typeof child.update === 'function') child.update(t, activeCam);
             });
         }
+
 
         // optional flock center animation (orbit) controlled by GUI
         if (this.flock && this.flockAnim && this.flockAnim.enabled) {

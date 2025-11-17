@@ -33,6 +33,10 @@ class MyGuiInterface  {
         //  polygon mode toggle (fill/wireframe)
         const viewFolder = this.datgui.addFolder('View');
         viewFolder.add(this.contents, 'wireframe').name('wireframe').onChange(v => this.contents.setWireframe(v));
+        // Toggle between BVH-accelerated proximity checks and brute-force
+        viewFolder.add(this.contents, 'accelerationEnabled').name('Use BVH Accel').onChange(v => {
+            if (this.contents && typeof this.contents.setAccelerationEnabled === 'function') this.contents.setAccelerationEnabled(v);
+        });
         viewFolder.open();
 
         // adds a folder to the gui interface for the camera

@@ -7,7 +7,7 @@ class MyFlock extends THREE.Group {
     const count = options.count || 10;
     this.center = options.center || new THREE.Vector3(0, 5, 0);
     this.spread = options.spread || 2.0;
-    this.avoidTarget = null; // can be a THREE.Object3D or a THREE.Vector3
+    this.avoidTarget = null; // can be a THREE.Object3D, a THREE.Vector3, or an Array of such targets
     this.avoidRadius = options.avoidRadius !== undefined ? options.avoidRadius : 1.2;
     this.avoidStrength = options.avoidStrength !== undefined ? options.avoidStrength : 4.0;
     // panic factor controls how abruptly velocity is changed (>=1)
@@ -34,7 +34,9 @@ class MyFlock extends THREE.Group {
 
     this.boids = [];
     this.lastTime = null;
-  this.camera = null; // camera for LOD updates
+    this.camera = null; // camera for LOD updates
+    this._meshToBoid = new Map(); // maps fish mesh -> boid index
+    this.proximityQuery = null; // optional function(center: Vector3, radius: number) -> [meshes]
 
     // apply initial derived neighbor radii from spread
     this._applySpread(this.spread);
@@ -60,9 +62,20 @@ class MyFlock extends THREE.Group {
 
       // Add the full MyFish directly to the flock group. MyFish now contains
       // its own internal LOD levels, so there's no need for an external LOD wrapper.
+      const idx = this.boids.length;
       this.boids.push({ fish, position: pos.clone(), renderPosition: pos.clone(), velocity: vel, acceleration: new THREE.Vector3() });
+        // Map the boid root and all descendant mesh objects to this boid index
+      this._meshToBoid.set(fish, idx);
+      fish.traverse((child) => {
+        if (child && child.isMesh) this._meshToBoid.set(child, idx);
+      });
       this.add(fish);
     }
+  }
+
+  // set a proximity query function used to retrieve nearby meshes fast
+  setProximityQuery(fn) {
+    this.proximityQuery = fn;
   }
 
   // helper to limit vector length
@@ -88,7 +101,7 @@ class MyFlock extends THREE.Group {
     this.lastTime = time;
     if (dt <= 0) return;
 
-    // For neighbor queries, we can brute-force O(N^2) for small N
+    // For neighbor queries: use proximityQuery (BVH) when available to avoid O(N^2)
     const N = this.boids.length;
     for (let i = 0; i < N; i++) {
       const b = this.boids[i];
@@ -104,30 +117,66 @@ class MyFlock extends THREE.Group {
       let alignCount = 0;
       let cohCount = 0;
 
-      for (let j = 0; j < N; j++) {
-        if (i === j) continue;
-        const bj = this.boids[j];
-        const offset = new THREE.Vector3().subVectors(b.position, bj.position);
-        const dist = offset.length();
-        if (dist < 1e-6) continue;
-
-        // separation
-        if (dist < this.separationRadius) {
-          // steer away inversely proportional to distance
-          sep.add(offset.clone().divideScalar(dist));
-          sepCount++;
+      if (this.proximityQuery) {
+        // query for candidates within the largest needed radius (pass world-space center)
+        const worldCenter = this.localToWorld(b.position.clone());
+        const candidates = this.proximityQuery(worldCenter, this.cohesionRadius) || [];
+        for (const mesh of candidates) {
+          if (!mesh) continue;
+          // skip self
+          // find boid index for this mesh by direct mapping
+          if (mesh === b.fish) continue;
+          const j = this._meshToBoid.has(mesh) ? this._meshToBoid.get(mesh) : -1;
+          if (j >= 0) {
+            const bj = this.boids[j];
+            const offset = new THREE.Vector3().subVectors(b.position, bj.position);
+            const dist = offset.length();
+            if (dist < 1e-6) continue;
+            if (dist < this.separationRadius) { sep.add(offset.clone().divideScalar(dist)); sepCount++; }
+            if (dist < this.alignmentRadius) { align.add(bj.velocity); alignCount++; }
+            if (dist < this.cohesionRadius) { coh.add(bj.position); cohCount++; }
+          } else {
+            // non-boid mesh (coral, rock, submarine, larger fish). Treat as obstacle for separation
+            const box = new THREE.Box3().setFromObject(mesh);
+            if (box.isEmpty()) continue;
+            // compute obstacle center in flock-local coordinates so we compare with b.position (local)
+            const centerWorld = new THREE.Vector3();
+            box.getCenter(centerWorld);
+            const centerLocal = this.worldToLocal(centerWorld.clone());
+            const away = new THREE.Vector3().subVectors(b.position, centerLocal);
+            const dist = Math.max(1e-6, away.length());
+            if (dist < this.separationRadius) {
+              sep.add(away.divideScalar(dist));
+              sepCount++;
+            }
+          }
         }
+      } else {
+        for (let j = 0; j < N; j++) {
+          if (i === j) continue;
+          const bj = this.boids[j];
+          const offset = new THREE.Vector3().subVectors(b.position, bj.position);
+          const dist = offset.length();
+          if (dist < 1e-6) continue;
 
-        // alignment
-        if (dist < this.alignmentRadius) {
-          align.add(bj.velocity);
-          alignCount++;
-        }
+          // separation
+          if (dist < this.separationRadius) {
+            // steer away inversely proportional to distance
+            sep.add(offset.clone().divideScalar(dist));
+            sepCount++;
+          }
 
-        // cohesion
-        if (dist < this.cohesionRadius) {
-          coh.add(bj.position);
-          cohCount++;
+          // alignment
+          if (dist < this.alignmentRadius) {
+            align.add(bj.velocity);
+            alignCount++;
+          }
+
+          // cohesion
+          if (dist < this.cohesionRadius) {
+            coh.add(bj.position);
+            cohCount++;
+          }
         }
       }
 
@@ -180,29 +229,35 @@ class MyFlock extends THREE.Group {
       // avoidance: if an avoidance target is set (e.g., submarine), apply
       // a strong repulsive force that makes fish steer away abruptly.
       if (this.avoidTarget) {
-        // get world position of target (supports Object3D or Vector3)
-        const targetPos = (this.avoidTarget instanceof THREE.Object3D)
-          ? new THREE.Vector3().setFromMatrixPosition(this.avoidTarget.matrixWorld)
-          : this.avoidTarget;
-        if (targetPos) {
+        // support single target or array of targets
+        const targets = Array.isArray(this.avoidTarget) ? this.avoidTarget : [this.avoidTarget];
+        for (const tgt of targets) {
+          let targetPos = null;
+          if (tgt instanceof THREE.Object3D) {
+            const worldPos = new THREE.Vector3().setFromMatrixPosition(tgt.matrixWorld);
+            // convert to flock-local coordinates before comparing with b.position (which is local)
+            targetPos = this.worldToLocal(worldPos.clone());
+          } else if (tgt instanceof THREE.Vector3) {
+            // assume provided Vector3 is in world coords; convert to local
+            targetPos = this.worldToLocal(tgt.clone());
+          }
+          if (!targetPos) continue;
+
+          // compute away vector in flock-local coords (both in same space now)
           const away = new THREE.Vector3().subVectors(b.position, targetPos);
           const d = away.length();
           if (d > 1e-6 && d < this.avoidRadius) {
             away.normalize();
-            // falloff factor (1 at target, 0 at radius)
             const inv = 1 - d / this.avoidRadius;
-            // compute repulsive force (squared falloff gives sharper near-target push)
-                const repulse = away.multiplyScalar(this.avoidStrength * inv * inv);
-                // cap repulse magnitude so we don't produce extreme accelerations
-                this._limit(repulse, this.maxForce * 2.0);
-                // add to acceleration so steering reacts
-                b.acceleration.add(repulse);
-                // also add a moderated immediate velocity impulse to make reaction feel abrupt
-                const panicScale = Math.min(this.avoidPanic * 0.35, 1.5);
-                const impulse = repulse.clone().multiplyScalar(panicScale);
-                b.velocity.add(impulse);
-                // limit the velocity so fish don't explode
-                this._limit(b.velocity, Math.max(this.maxSpeed * this.avoidPanic, this.maxSpeed));
+            // sharper squared falloff for abrupt reaction
+            const repulse = away.multiplyScalar(this.avoidStrength * inv * inv);
+            this._limit(repulse, this.maxForce * 2.0);
+            b.acceleration.add(repulse);
+            // immediate velocity impulse to feel abrupt
+            const panicScale = Math.min(this.avoidPanic * 0.5, 2.0);
+            const impulse = repulse.clone().multiplyScalar(panicScale);
+            b.velocity.add(impulse);
+            this._limit(b.velocity, Math.max(this.maxSpeed * this.avoidPanic, this.maxSpeed));
           }
         }
       }
