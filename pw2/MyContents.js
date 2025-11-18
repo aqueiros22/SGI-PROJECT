@@ -10,6 +10,8 @@ import { MyCoral2 } from './objects/MyCoral2.js';
 import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
+import { MeshBVH, acceleratedRaycast, MeshBVHVisualizer } from 'three-mesh-bvh';
+
 
 
 
@@ -28,6 +30,12 @@ class MyContents  {
 
         // polygon mode flag (GUI)
         this.wireframe = false
+        // BVH / acceleration defaults
+        this.accelerationEnabled = false; // toggled by GUI
+        this._bvhNeedsRebuild = false;
+        this._bvhLeafSize = 8; // max items per leaf for simple BVH
+        this._bvhRoot = null;
+        this._bvhItems = null;
 
         // box related attributes
         this.boxMesh = null
@@ -83,15 +91,10 @@ class MyContents  {
         this._depthGaugeMax = 300; 
         this._rollVis = 0;        
         this._prevHeading = null;
-
-        this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
-        this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
-        this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
-        // Acceleration (BVH) properties
-        this.accelerationEnabled = false; // GUI toggle: use BVH or brute-force
-        this._bvhRoot = null;
-        this._bvhLeafSize = 8; // number of objects per leaf
-        this._bvhNeedsRebuild = true; // mark to rebuild when toggled
+    // flock animation and UI-tweakable params (used by GUI)
+    this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
+    this.flockParams = { spread: 2.2, avoidRadius: 2.2, avoidStrength: 6.0, avoidPanic: 3.0 };
+    this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
     }
 
     // polygon mode apply
@@ -728,11 +731,10 @@ class MyContents  {
             this.flock.center.z = baseZ + Math.sin(t * orbitSpeed) * orbitRadius;
             this.flock.center.y = baseY + Math.sin(t * (orbitSpeed * 1.5)) * verticalAmp;
             // if GUI changed spread/avoid params, keep flock in sync
-            if (this.flockParams) {
+                if (this.flockParams) {
                 this.flock.spread = this.flockParams.spread;
                 this.flock.avoidRadius = this.flockParams.avoidRadius;
-                this.flock.avoidStrength = this.flockParams.avoidStrength;
-                this.flock.avoidPanic = this.flockParams.avoidPanic;
+                this.flock.panicFactor = this.flockParams.panicFactor;
             }
         } else if (this.flock) {
             // if not animating, ensure flock center follows GUI fields
@@ -742,8 +744,7 @@ class MyContents  {
             if (this.flockParams) {
                 this.flock.spread = this.flockParams.spread;
                 this.flock.avoidRadius = this.flockParams.avoidRadius;
-                this.flock.avoidStrength = this.flockParams.avoidStrength;
-                this.flock.avoidPanic = this.flockParams.avoidPanic;
+                this.flock.panicFactor = this.flockParams.panicFactor;
             }
         }
 
