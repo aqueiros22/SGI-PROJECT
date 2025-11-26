@@ -63,6 +63,25 @@ class MyCoral extends THREE.Object3D {
             metalness: 0.2
         });
 
+        // Load coral albedo texture with mipmaps and trilinear filtering to avoid aliasing
+        try {
+            const loader = new THREE.TextureLoader();
+            loader.load('textures/coral.jpeg', tex => {
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                tex.generateMipmaps = true;
+                tex.minFilter = THREE.LinearMipmapLinearFilter;
+                tex.magFilter = THREE.LinearFilter;
+                // safe default anisotropy; if you have renderer reference, set to renderer.capabilities.getMaxAnisotropy()
+                tex.anisotropy = 4;
+                // color textures should use sRGB encoding for correct brightness (if supported)
+                if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+                material.map = tex;
+                material.needsUpdate = true;
+            });
+        } catch (e) {
+            // ignore texture load failures in environments without assets
+        }
+
         // setup sway using reusable shader module
         this._swayUniforms = setupSway(material, {
             amp: swayAmp,

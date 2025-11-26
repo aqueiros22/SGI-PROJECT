@@ -52,6 +52,23 @@ class MyRock extends THREE.Object3D {
     posAttr.needsUpdate = true;
     geometry.computeVertexNormals();
 
+    // generate spherical UVs so we can apply textures (bump/normal/displacement)
+    // map using longitude/latitude on the normalized vertex position
+    try {
+      const uvArray = new Float32Array(posAttr.count * 2);
+      const p = new THREE.Vector3();
+      for (let i = 0; i < posAttr.count; i++) {
+        p.fromBufferAttribute(posAttr, i).normalize();
+        const u = 0.5 + Math.atan2(p.z, p.x) / (2 * Math.PI);
+        const v = 0.5 - Math.asin(THREE.MathUtils.clamp(p.y, -1, 1)) / Math.PI;
+        uvArray[i * 2] = u;
+        uvArray[i * 2 + 1] = v;
+      }
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uvArray, 2));
+    } catch (e) {
+      // if UV generation fails, continue without textures
+    }
+
     // Material
     const material = new THREE.MeshStandardMaterial({
       color,
@@ -60,11 +77,48 @@ class MyRock extends THREE.Object3D {
       flatShading: false,
     });
 
+    // optional texture maps from constructor options
+    const bumpFile = opts.bumpMap || opts.heightMap || null;
+    const displacementFile = opts.displacementMap || null;
+    const bumpScale = opts.bumpScale !== undefined ? opts.bumpScale : 0.06;
+    const displacementScale = opts.displacementScale !== undefined ? opts.displacementScale : 0.12;
+    const uvRepeat = opts.uvRepeat !== undefined ? opts.uvRepeat : 2;
+    if (bumpFile || displacementFile) {
+      const loader = new THREE.TextureLoader();
+      if (bumpFile) {
+        loader.load(bumpFile, tex => {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(uvRepeat, uvRepeat);
+          tex.encoding = THREE.LinearEncoding;
+          tex.anisotropy = 4;
+          material.bumpMap = tex;
+          material.bumpScale = bumpScale;
+          material.needsUpdate = true;
+        });
+      }
+      if (displacementFile) {
+        loader.load(displacementFile, tex => {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(uvRepeat, uvRepeat);
+          tex.encoding = THREE.LinearEncoding;
+          tex.anisotropy = 4;
+          material.displacementMap = tex;
+          material.displacementScale = displacementScale;
+          material.needsUpdate = true;
+        });
+      }
+    }
+
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-
     this.add(mesh);
+
+    // Optionally add a thin interior shell to reduce the appearance of hollowness
+    const inner = opts.innerShell !== undefined ? opts.innerShell : true;
+    // make inner shell slightly larger than outer mesh so its backfaces hide silhouette seams
+    const innerScale = opts.innerShellScale !== undefined ? opts.innerShellScale : 1.02;
+    // inner shell removed: rocks will be single-mesh only (no back-face inner shell)
   }
 
   setPos(x, y, z) {

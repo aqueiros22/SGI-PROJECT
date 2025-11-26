@@ -120,6 +120,28 @@ class MyHeightmapTerrain extends THREE.Object3D {
             metalness: 0.1,
             roughness: 0.9
         });
+
+        // optional bump map (grayscale height texture) - user can provide pw2/textures/terrain_bump.jpeg
+        const bumpFile = opts.bumpMap || 'textures/terrain_bump.jpeg';
+        const bumpScale = opts.bumpScale !== undefined ? opts.bumpScale : 0.12;
+        try {
+            const loader = new THREE.TextureLoader();
+            const bumpTex = loader.load(bumpFile, (tex) => {
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                // tile bump map a bit more than vertex colors for fine detail
+                tex.repeat.set(6, 6);
+                tex.encoding = THREE.LinearEncoding;
+                // conservative anisotropy value; if you want, replace with renderer.capabilities.getMaxAnisotropy()
+                tex.anisotropy = 4;
+                material.bumpMap = tex;
+                material.bumpScale = bumpScale;
+                material.needsUpdate = true;
+            });
+        } catch (e) {
+            // if loading fails, just continue without bump map
+            // console.warn can be enabled for debugging
+            // console.warn('Failed to load bump map', e);
+        }
         
         const mesh = new THREE.Mesh(geometry, material);
         mesh.rotation.x = -Math.PI / 2; // horizontal

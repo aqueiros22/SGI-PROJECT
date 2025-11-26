@@ -34,6 +34,23 @@ class MyCoral2 extends THREE.Object3D {
             length
         });
 
+        // Load coral albedo texture with mipmaps and trilinear filtering
+        try {
+            const loader = new THREE.TextureLoader();
+            loader.load('textures/coral.jpeg', tex => {
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                tex.generateMipmaps = true;
+                tex.minFilter = THREE.LinearMipmapLinearFilter;
+                tex.magFilter = THREE.LinearFilter;
+                tex.anisotropy = 4;
+                if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+                material.map = tex;
+                material.needsUpdate = true;
+            });
+        } catch (e) {
+            // ignore if texture not available
+        }
+
         const deterministicRules = { 'X': 'F[-X][+X]', 'F': 'F' };
         const lsystemString = this.generateDeterministicLSystemString(axiom, deterministicRules, iterations);
 

@@ -87,6 +87,74 @@ class MyContents  {
     // combined panicFactor controls both repulsive strength and immediacy
     this.flockParams = { spread: 2.2, avoidRadius: 2.2, panicFactor: 3.0 };
     this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
+    // Fish noise parameters (for shader-driven color variation)
+    this.fishNoiseParams = {
+        enabled: true,
+        scale: 3.0,
+        amp: 1.0,
+        speed: 0.15
+    };
+    }
+
+    // Apply current fish noise params to all fish materials in the scene
+    applyFishNoiseParams() {
+        const p = this.fishNoiseParams || { enabled: false, scale: 1.5, amp: 0.0, speed: 0.0 };
+        this.fishGroup.traverse(o => {
+            if (!o) return;
+            // MyFish stores its skinned mesh in `body`
+            const mat = (o.body && o.body.material) ? o.body.material : null;
+            if (!mat) return;
+            mat.userData = mat.userData || {};
+            // ensure uniform objects exist
+            mat.userData.uNoiseScale = mat.userData.uNoiseScale || { value: p.scale };
+            mat.userData.uNoiseAmp = mat.userData.uNoiseAmp || { value: (p.enabled ? p.amp : 0.0) };
+            mat.userData.uNoiseSpeed = mat.userData.uNoiseSpeed || { value: p.speed };
+            // write current values
+            mat.userData.uNoiseScale.value = p.scale;
+            mat.userData.uNoiseAmp.value = (p.enabled ? p.amp : 0.0);
+            mat.userData.uNoiseSpeed.value = p.speed;
+            // if shader compiled reference exists, update those uniforms too
+            if (mat.userData._fishNoiseShader && mat.userData._fishNoiseShader.uniforms) {
+                const s = mat.userData._fishNoiseShader.uniforms;
+                if (s.uNoiseScale) s.uNoiseScale.value = p.scale;
+                if (s.uNoiseAmp) s.uNoiseAmp.value = (p.enabled ? p.amp : 0.0);
+                if (s.uNoiseSpeed) s.uNoiseSpeed.value = p.speed;
+            }
+        });
+    }
+
+    // Recreate rocks according to current this.rockParams
+    rebuildRocks() {
+        // clear existing rocks
+        while (this.rocksGroup.children.length) {
+            const c = this.rocksGroup.children[0];
+            this.rocksGroup.remove(c);
+        }
+
+        const rp = this.rockParams || {};
+        const makeOpts = (size) => ({
+            size: size,
+            detail: rp.detail || 1,
+            irregularity: 0.25,
+            color: 0x777777,
+            uvRepeat: rp.uvRepeat || 2,
+            // supply bump map always (so bumps can be used without displacement);
+            // displacement map still only supplied when requested
+            bumpMap: rp.bumpMap || null,
+            bumpScale: rp.bumpScale,
+            displacementMap: rp.useDisplacement ? (rp.displacementMap || null) : null,
+            displacementScale: rp.displacementScale
+        });
+
+        const r1 = new MyRock(makeOpts(0.8));
+        r1.position.set(-2.8, 2.3, -1.2);
+        const r2 = new MyRock(makeOpts(0.6));
+        r2.position.set(1.5, 2, 0.5);
+        const r3 = new MyRock(makeOpts(1.1));
+        r3.position.set(3.0, 2.3, -2.0);
+        const r4 = new MyRock(makeOpts(0.7));
+        r4.position.set(-4.0, 2.4, 2.5);
+        this.rocksGroup.add(r1, r2, r3, r4);
     }
 
     // polygon mode apply
@@ -127,15 +195,20 @@ class MyContents  {
       
 
         // algumas rochas
-        const r1 = new MyRock({ size: 0.8 });
-        r1.position.set(-2.8, 2.3, -1.2);
-        const r2 = new MyRock({ size: 0.6 });
-        r2.position.set(1.5, 2, 0.5);
-        const r3 = new MyRock({ size: 1.1 });
-        r3.position.set(3.0, 2.3, -2.0);
-        const r4 = new MyRock({ size: 0.7 });
-        r4.position.set(-4.0, 2.4, 2.5);
-        this.rocksGroup.add(r1, r2, r3, r4);
+        // rocks are created via rebuildRocks so they can be re-created with different params
+        if (!this.rockParams) {
+            // sensible defaults; displacement maps are optional textures under `pw2/textures/`
+            this.rockParams = {
+                useDisplacement: true,
+                bumpMap: 'textures/rock_bump.png',
+                displacementMap: 'textures/rock_disp.png',
+                bumpScale: 0.06,
+                displacementScale: 0.01,
+                detail: 1,
+                uvRepeat: 2
+            };
+        }
+        this.rebuildRocks();
 
         // alguns corais 
         const c1 = new MyCoral({ iterations: 6, length: 0.15, angle: Math.PI/8 });
@@ -151,19 +224,29 @@ class MyContents  {
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // seaweed plants
-        const s1 = new MySeaweed({ iterations: 7, length: 0.4 });
+        // determine renderer max anisotropy if available (safe fallback)
+        let maxAniso = 4;
+        try {
+            const r = this.app && this.app.renderer;
+            if (r && r.capabilities) {
+                if (typeof r.capabilities.getMaxAnisotropy === 'function') maxAniso = r.capabilities.getMaxAnisotropy();
+                else if (typeof r.capabilities.getMaxAnisotropy === 'number') maxAniso = r.capabilities.getMaxAnisotropy;
+            }
+        } catch (e) { /* ignore and use default */ }
+
+        const s1 = new MySeaweed({ iterations: 7, length: 0.4, anisotropy: maxAniso });
         s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 8, length: 0.5 });
+        const s2 = new MySeaweed({ iterations: 8, length: 0.5, anisotropy: maxAniso });
         s2.position.set(1.8, 1.0, -1.5);
-        const s3 = new MySeaweed({ iterations: 6, length: 0.6 });
+        const s3 = new MySeaweed({ iterations: 6, length: 0.6, anisotropy: maxAniso });
         s3.position.set(-1, 1.1, -0.8);
-        const s4 = new MySeaweed({ iterations: 10, length: 0.3 });
+        const s4 = new MySeaweed({ iterations: 10, length: 0.3, anisotropy: maxAniso });
         s4.position.set(3.5, 0.9, 1.2);
-        const s5 = new MySeaweed({ iterations: 13, length: 0.4 });
+        const s5 = new MySeaweed({ iterations: 13, length: 0.4, anisotropy: maxAniso });
         s5.position.set(0.0, 1.3, -2.0);
-        const s6 = new MySeaweed({ iterations: 9, length: 0.5 });
+        const s6 = new MySeaweed({ iterations: 9, length: 0.5, anisotropy: maxAniso });
         s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 5, length: 0.5 });
+        const s7 = new MySeaweed({ iterations: 5, length: 0.5, anisotropy: maxAniso });
         s7.position.set(2.2, 1.2, 2.8);
         this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
@@ -257,7 +340,7 @@ class MyContents  {
             this.flock.panicFactor = 3.0; // combined repulsion + panic scale
         }
 
-        // four larger individual fish that follow keyframe paths
+        // four default fish
         for (let i = 0; i < 4; i++) {
             const center = new THREE.Vector3(
                 1.0 + (i - 1.5) * 1.4,
@@ -267,12 +350,13 @@ class MyContents  {
             const path = generatePath(center, 0.9 + Math.random() * 0.6, 8, 8 + Math.random() * 4, 0.5);
             const bodyColor = Math.floor(Math.random() * 0xffffff);
             const finColor = Math.floor(Math.random() * 0xffffff);
-            // make path-assigned fish slightly larger by passing a larger size
             const fish = new MyFish(1.2, bodyColor, 0.6, finColor, 0.6);
             fish.setPath(path, true, now + Math.random() * 2);
             fish.rotation.y = (Math.random() - 0.5) * 0.5;
             this.fishGroup.add(fish);
         }
+        // apply configured fish noise shader params to all created fishes
+        try { this.applyFishNoiseParams(); } catch (e) { /* ignore if not ready */ }
     }
 
     /**
@@ -433,6 +517,12 @@ class MyContents  {
                     o._swayUniforms.uWindDir.value.set(windX, windY);
                 }
             });
+            // Ensure LOD objects inside coralsGroup update their active level
+            this.coralsGroup.children.forEach(child => {
+                if (child && child.lod && typeof child.lod.update === 'function') {
+                    try { child.lod.update(activeCam); } catch (e) { /* ignore */ }
+                }
+            });
         }
         if (this.seaweedsGroup) {
             this.seaweedsGroup.traverse(o => {
@@ -442,6 +532,12 @@ class MyContents  {
                     o._swayUniforms.uSpeed.value = this.wind.speed;
                     o._swayUniforms.uFreq.value = this.wind.freq;
                     o._swayUniforms.uWindDir.value.set(windX, windY);
+                }
+            });
+            // Update LOD on seaweeds as well
+            this.seaweedsGroup.children.forEach(child => {
+                if (child && child.lod && typeof child.lod.update === 'function') {
+                    try { child.lod.update(activeCam); } catch (e) { /* ignore */ }
                 }
             });
         }
