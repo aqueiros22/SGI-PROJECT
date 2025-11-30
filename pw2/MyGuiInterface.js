@@ -9,8 +9,7 @@ import { MyContents } from './MyContents.js';
 class MyGuiInterface  {
 
     /**
-     * 
-     * @param {MyApp} app The application object 
+     * * @param {MyApp} app The application object 
      */
     constructor(app) {
         this.app = app
@@ -122,6 +121,24 @@ class MyGuiInterface  {
             }
         });
         flockFolder.open();
+
+        // --- NEW FOLDER: OPTIMIZATION & BVH ---
+        const bvhFolder = this.datgui.addFolder('Optimization & BVH');
+        
+        bvhFolder.add(this.contents, 'useBVH').name('Enable Acceleration').onChange(val => {
+            // Propagate the change to the Flock
+            if (this.contents.flock) {
+                this.contents.flock.useBVH = val;
+            }
+            console.log("BVH Acceleration:", val ? "ON" : "OFF");
+        });
+
+        bvhFolder.add(this.contents, 'showBVHHelper').name('Show Helper').onChange(val => {
+            // Helper logic is handled inside MyContents
+            this.contents.updateBVHHelperState();
+        });
+        
+        bvhFolder.open();
     }
 }
 
