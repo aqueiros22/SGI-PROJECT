@@ -11,6 +11,7 @@ import { MyCoral2 } from './objects/MyCoral2.js';
 import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
+import { MyShark } from './objects/MyShark.js';
 
 // --- BVH IMPORTS & SETUP ---
 import { 
@@ -366,6 +367,14 @@ class MyContents  {
             this.fishGroup.add(fish);
         }
         try { this.applyFishNoiseParams(); } catch (e) {}
+
+        // Add Shark
+        const shark = new MyShark({ scale: 3 });
+        shark.position.set(-20, -2, 40);
+        // Set patrol path for the shark
+        shark.setPatrolPath(new THREE.Vector3(-5, 4, -5), 8, 1.5);
+        this.app.scene.add(shark);
+        this.shark = shark;
     }
 
     /**
@@ -659,6 +668,7 @@ class MyContents  {
         if (this.submarine && typeof this.submarine.update === 'function') {
             this.submarine.update(deltaTime, t);
         }
+
 
         // Submarine Camera Follow & HUD
         if (this.followSubmarine && this.submarine && this.app && this.app.activeCameraName === 'Submarine') {
