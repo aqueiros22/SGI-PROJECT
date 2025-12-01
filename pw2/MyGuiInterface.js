@@ -164,6 +164,7 @@ class MyGuiInterface  {
                     }
                 }
             });
+            
             frontFolder.addColor(lc, 'frontLightColor').name('Color').onChange(v => {
                 if (sub.spotLight) {
                     sub.spotLight.color.set(v);
