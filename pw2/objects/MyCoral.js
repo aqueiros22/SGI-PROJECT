@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { setupSway } from '../shaders/Sway.js';
+import { setupSway, applySwayToMeshes } from '../shaders/Sway.js';
 
 // --- Stochastic L-System Rules ---
 const stochasticRules = {
@@ -117,6 +117,11 @@ class MyCoral extends THREE.Object3D {
         makeBranch(totalH * 0.6, 0.03, 0.06, 0.4, 0.1, 0.12, 0.06);
         makeBranch(totalH * 0.5, 0.025, 0.05, -0.3, -0.2, -0.10, -0.08);
         makeBranch(totalH * 0.45, 0.02, 0.045, 0.2, -0.35, 0.05, -0.12);
+        
+        // Apply customDepthMaterial to all meshes for shadow animation
+        applySwayToMeshes(detailedGroup, this._swayUniforms);
+        applySwayToMeshes(midGroup, this._swayUniforms);
+        applySwayToMeshes(simpleGroup, this._swayUniforms);
         
         // LOD
         const lod = new THREE.LOD();

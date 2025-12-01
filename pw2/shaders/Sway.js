@@ -40,6 +40,25 @@ export function applySwayToMaterial(material, uniforms) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${swayBeginVertexGLSL}`);
   };
   material.needsUpdate = true;
+  
+  // Also apply to custom depth material for shadows
+  const depthMaterial = new THREE.MeshDepthMaterial();
+  depthMaterial.depthPacking = THREE.RGBADepthPacking;
+  depthMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uAmp = uniforms.uAmp;
+    shader.uniforms.uSpeed = uniforms.uSpeed;
+    shader.uniforms.uFreq = uniforms.uFreq;
+    shader.uniforms.uPhase = uniforms.uPhase;
+    shader.uniforms.uWindDir = uniforms.uWindDir;
+    shader.uniforms.uMaxY = uniforms.uMaxY;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${swayUniformsGLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${swayBeginVertexGLSL}`);
+  };
+  material.customDepthMaterial = depthMaterial;
+  
   return material;
 }
 
@@ -48,4 +67,16 @@ export function setupSway(material, options = {}) {
   const uniforms = createSwayUniforms(options);
   applySwayToMaterial(material, uniforms);
   return uniforms;
+}
+
+// Apply sway to all meshes in an object/group (useful for ensuring customDepthMaterial is applied)
+export function applySwayToMeshes(object, uniforms) {
+  object.traverse((child) => {
+    if (child.isMesh && child.material) {
+      // Ensure the material has the customDepthMaterial
+      if (child.material.customDepthMaterial) {
+        child.customDepthMaterial = child.material.customDepthMaterial;
+      }
+    }
+  });
 }

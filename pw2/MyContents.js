@@ -149,6 +149,15 @@ class MyContents  {
         const r2 = new MyRock(makeOpts(0.6)); r2.position.set(1.5, 2, 0.5);
         const r3 = new MyRock(makeOpts(1.1)); r3.position.set(3.0, 2.3, -2.0);
         const r4 = new MyRock(makeOpts(0.7)); r4.position.set(-4.0, 2.4, 2.5);
+        // Enable shadows for rocks
+        [r1, r2, r3, r4].forEach(rock => {
+            rock.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+        });
         this.rocksGroup.add(r1, r2, r3, r4);
     }
 
@@ -172,6 +181,7 @@ class MyContents  {
         // heightmap terrain
         const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345 });
         terrain.position.set(0, 0, 0);
+        terrain.traverse(child => { if (child.isMesh) child.receiveShadow = true; });
         this.terrainGroup.add(terrain);
         this.terrain = terrain;
 
@@ -187,6 +197,15 @@ class MyContents  {
         const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 }); c3.position.set(2.5, 1.3, -3.5);
         const c4 = new MyCoral({ iterations: 6, length: 0.1, angle: Math.PI/8 }); c4.position.set(4.0, 0.8, 2.5);
         const c5 = new MyCoral2(); c5.position.set(-1.5, 1, -2.5);
+        // Enable shadows for corals
+        [c1, c2, c3, c4, c5].forEach(coral => {
+            coral.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+        });
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // Seaweeds
@@ -200,6 +219,15 @@ class MyContents  {
         const s5 = new MySeaweed({ iterations: 13, length: 0.4, anisotropy: maxAniso }); s5.position.set(0.0, 1.3, -2.0);
         const s6 = new MySeaweed({ iterations: 9, length: 0.5, anisotropy: maxAniso }); s6.position.set(-3.5, 1.0, 0.5);
         const s7 = new MySeaweed({ iterations: 5, length: 0.5, anisotropy: maxAniso }); s7.position.set(2.2, 1.2, 2.8);
+        // Enable shadows for seaweeds
+        [s1, s2, s3, s4, s5, s6, s7].forEach(seaweed => {
+            seaweed.traverse(child => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+        });
         this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
 
         // Bubbles
@@ -251,8 +279,14 @@ class MyContents  {
         const submarine = new MySubmarine();
         submarine.position.set(0, 5, 10);
         submarine.terrain = this.terrain; // Assign terrain reference for floor collision
-        // Ensure sub parts have BVH for picking
-        submarine.traverse(c => { if(c.isMesh && c.geometry && !c.geometry.boundsTree) c.geometry.computeBoundsTree(); });
+        // Enable shadows and BVH for submarine
+        submarine.traverse(c => {
+            if(c.isMesh) {
+                c.castShadow = true;
+                c.receiveShadow = true;
+                if(c.geometry && !c.geometry.boundsTree) c.geometry.computeBoundsTree();
+            }
+        });
         this.app.scene.add(submarine);
         this.submarine = submarine;
 
@@ -343,16 +377,37 @@ class MyContents  {
             this.app.scene.add(this.axis)
         }
 
-        const pointLight = new THREE.PointLight( 0xffffff, 500, 0 );
-        pointLight.position.set( 0, 20, 0 );
-        this.app.scene.add( pointLight );
+        // === UNDERWATER LIGHTING SETUP ===
+        
+        // Main directional light simulating sun rays penetrating water (subtle blueish tone)
+        const sunLight = new THREE.DirectionalLight(0x9dc5e0, 1.5);
+        sunLight.position.set(10, 30, 15);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 4096;
+        sunLight.shadow.mapSize.height = 4096;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 100;
+        sunLight.shadow.camera.left = -50;
+        sunLight.shadow.camera.right = 50;
+        sunLight.shadow.camera.top = 50;
+        sunLight.shadow.camera.bottom = -50;
+        sunLight.shadow.bias = -0.0001; // Reduce shadow acne
+        this.app.scene.add(sunLight);
+        this.sunLight = sunLight;
 
-        const sphereSize = 0.5;
-        const pointLightHelper = new THREE.PointLightHelper( pointLight, sphereSize );
-        this.app.scene.add( pointLightHelper );
+        // Ambient light for underwater ambience (neutral with slight blue hint)
+        const ambientLight = new THREE.AmbientLight(0x557799, 0.55);
+        this.app.scene.add(ambientLight);
 
-        const ambientLight = new THREE.AmbientLight( 0x555555 );
-        this.app.scene.add( ambientLight );
+        // Faint point light from above to add depth
+        const topLight = new THREE.PointLight(0x99bbdd, 65, 50);
+        topLight.position.set(0, 25, 0);
+        this.app.scene.add(topLight);
+
+        // Optional hemisphere light for sky/ground color variation
+        const hemiLight = new THREE.HemisphereLight(0x88b4d4, 0x445566, 0.35);
+        hemiLight.position.set(0, 20, 0);
+        this.app.scene.add(hemiLight);
 
         this.boxMaterial = new THREE.MeshPhongMaterial({ color: "#ff0000"})
         this.box1 = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), this.boxMaterial );

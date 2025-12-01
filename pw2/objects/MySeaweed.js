@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { setupSway } from '../shaders/Sway.js';
+import { setupSway, applySwayToMeshes } from '../shaders/Sway.js';
 
 // Simple easing to smooth curve shape
 function easeOutQuad(t) {
@@ -143,6 +143,9 @@ class MySeaweed extends THREE.Object3D {
     }
 
     this.add(group);
+
+    // Apply customDepthMaterial to all meshes for shadow animation
+    applySwayToMeshes(this, this._swayUniforms);
 
     // Update sway animation
     this.updateSway = (t) => (this._swayUniforms.uTime.value = t);

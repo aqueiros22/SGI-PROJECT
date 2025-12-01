@@ -49,6 +49,10 @@ class MyApp  {
         this.renderer.setPixelRatio( window.devicePixelRatio );
         this.renderer.setClearColor("#000000");
 
+        // Enable shadow mapping
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows
+
         // Configure renderer size
         this.renderer.setSize( window.innerWidth, window.innerHeight );
 
