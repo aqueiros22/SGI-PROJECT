@@ -104,6 +104,7 @@ class MyContents  {
         this.useBVH = false; // Controlled by GUI
         this.showBVHHelper = false; // Controlled by GUI
         this.bvhHelper = null;
+        this.submarineHelpers = []; // Helpers for submarine parts
         this.colliderMesh = null; // The merged mesh for flock collision
 
         // Picking variables
@@ -249,6 +250,7 @@ class MyContents  {
         // Submarine setup
         const submarine = new MySubmarine();
         submarine.position.set(0, 5, 10);
+        submarine.terrain = this.terrain; // Assign terrain reference for floor collision
         // Ensure sub parts have BVH for picking
         submarine.traverse(c => { if(c.isMesh && c.geometry && !c.geometry.boundsTree) c.geometry.computeBoundsTree(); });
         this.app.scene.add(submarine);
@@ -280,10 +282,11 @@ class MyContents  {
         this.flock.avoidTarget = submarine;
         this.flock.avoidRadius = 2.2;
         this.flock.panicFactor = 3.0;
+        this.flock.terrain = this.terrain; // Assign terrain reference for floor collision
 
         // Assign the BVH Collider to the flock
         if (this.colliderMesh) {
-            this.flock.setWorldCollider(this.colliderMesh);
+            this.flock.worldColliderMesh = this.colliderMesh;
         }
 
         // Also generate the "Old School" soft obstacles list for Brute Force mode fallback
@@ -305,7 +308,7 @@ class MyContents  {
             return { center: s.center, radius: s.radius };
         };
 
-        [this.coralsGroup, this.seaweedsGroup].forEach(g => {
+        [this.rocksGroup, this.coralsGroup, this.seaweedsGroup].forEach(g => {
             g.children.forEach(c => {
                  if(c.isObject3D) {
                      const b = computeSphere(c);
@@ -429,16 +432,35 @@ class MyContents  {
 
     // --- BVH HELPER ---
     updateBVHHelperState() {
-        // Clear existing
+        // Clear existing collider helper
         if (this.bvhHelper) {
             this.app.scene.remove(this.bvhHelper);
             this.bvhHelper = null;
         }
-        // Add if enabled and collider exists
-        if (this.showBVHHelper && this.colliderMesh) {
-            this.bvhHelper = new MeshBVHHelper(this.colliderMesh, 10); // Depth 10
-            this.bvhHelper.color.set(0x00ff00);
-            this.app.scene.add(this.bvhHelper);
+        // Clear existing submarine helpers
+        this.submarineHelpers.forEach(helper => this.app.scene.remove(helper));
+        this.submarineHelpers = [];
+        
+        // Add if enabled
+        if (this.showBVHHelper) {
+            // Add collider helper
+            if (this.colliderMesh) {
+                this.bvhHelper = new MeshBVHHelper(this.colliderMesh, 10); // Depth 10
+                this.bvhHelper.color.set(0x00ff00);
+                this.app.scene.add(this.bvhHelper);
+            }
+            
+            // Add submarine helpers
+            if (this.submarine) {
+                this.submarine.traverse(child => {
+                    if (child.isMesh && child.geometry && child.geometry.boundsTree) {
+                        const helper = new MeshBVHHelper(child, 8);
+                        helper.color.set(0xff0000); // Red for submarine
+                        this.app.scene.add(helper);
+                        this.submarineHelpers.push(helper);
+                    }
+                });
+            }
         }
     }
 
@@ -630,12 +652,12 @@ class MyContents  {
             }
         }
 
-        // Update BVH Helper if exists
+        // Update BVH Helpers if exist
         if (this.bvhHelper) {
             this.bvhHelper.update();
         }
+        this.submarineHelpers.forEach(helper => helper.update());
         
-        // Update BVH Manager if we had one (we are managing it manually here inside objects)
     }
 }
 

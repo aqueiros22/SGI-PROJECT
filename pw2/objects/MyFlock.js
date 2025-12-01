@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MyFish } from './MyFish.js';
 
-// Import BVH essentials
+// Import BVH essentials (mantido caso queira usar BVH no futuro)
 import { 
     MeshBVH, 
     acceleratedRaycast, 
@@ -23,18 +23,14 @@ const _obsForce = new THREE.Vector3();
 const _checkPos = new THREE.Vector3();
 const _targetPos = new THREE.Vector3();
 
-// Auxiliaries for Heavy Brute Force
-const _vA = new THREE.Vector3();
-const _vB = new THREE.Vector3();
-const _vC = new THREE.Vector3();
-const _tri = new THREE.Triangle();
-const _closestPoint = new THREE.Vector3();
+// Auxiliaries
+const _vA = new THREE.Vector3(); // Usado para pegar a posição do obstáculo
+const _closestPoint = new THREE.Vector3(); // Usado apenas no BVH
 
 class MyFlock extends THREE.Group {
   constructor(options = {}) {
     super();
     
-    // Increased default count to ensure lag in brute force
     const count = options.count || 50; 
     this.center = options.center || new THREE.Vector3(0, 5, 0);
     this.spread = options.spread || 2.0;
@@ -64,6 +60,8 @@ class MyFlock extends THREE.Group {
 
     this.useBVH = false; 
     this.worldColliderMesh = null; 
+    this.terrain = null; // Reference to heightmap terrain for floor collision
+    this.minHeightAboveGround = 0.5; // Minimum distance above terrain
 
     this._applySpread(this.spread);
 
@@ -198,7 +196,6 @@ class MyFlock extends THREE.Group {
          // === VERSÃO ACELERADA (BVH) ===
          this.worldColliderMesh.geometry.boundsTree.shapecast({
              intersectsBounds: (box) => {
-                 // Verifica se a caixa está perto
                  return box.distanceToPoint(_checkPos) < this.softObstacleRadius + 1.0;
              },
              intersectsTriangle: (tri, i, batch) => {
@@ -211,10 +208,6 @@ class MyFlock extends THREE.Group {
                      _obsForce.subVectors(_checkPos, _closestPoint).normalize();
                      const strength = (1.0 - dist / this.softObstacleRadius) * this.softObstacleWeight;
                      b.acceleration.addScaledVector(_obsForce, strength * this.maxForce * 4.0);
-                     
-                     // O SEGREDO DA VELOCIDADE:
-                     // Retornar TRUE faz o BVH parar de procurar mais triângulos para este peixe.
-                     // Isto poupa milhares de cálculos.
                      return true; 
                  }
                  return false;
@@ -223,53 +216,34 @@ class MyFlock extends THREE.Group {
 
       } else if (!this.useBVH && this.softObstacles.length > 0) {
         
-        // === MODO LENTO (BRUTE FORCE) ===
+        // === MODO SIMPLES (PONTO A PONTO) ===
+        // Ignora a geometria complexa. Considera o obstáculo como uma esfera centrada.
+        
         for (let k = 0; k < this.softObstacles.length; k++) {
             const obs = this.softObstacles[k];
+            if (!obs.object) continue;
+
+            // 1. Pegar a posição do centro do obstáculo no mundo
+            _vA.setFromMatrixPosition(obs.object.matrixWorld);
+
+            // 2. Calcular distância quadrática (Fish vs Obstacle Center)
+            const distSq = b.position.distanceToSquared(_vA);
             
-            // CRÍTICO: Comenta ou apaga qualquer linha que verifique distâncias simples!
-            // if (_diff.lengthSq() > ...) continue;  <-- NÃO USAR ISTO
+            // Raio de colisão aproximado (raio definido + margem de 2.0)
+            const radius = this.softObstacleRadius + 2.0; 
 
-            if (obs.object && obs.object.geometry) {
-                const geo = obs.object.geometry;
-                const posAttr = geo.attributes.position;
-                const index = geo.index;
-                const matrixWorld = obs.object.matrixWorld;
-
-                if (index) {
-                    // Vamos iterar MILHARES de triângulos inutilmente
-                    for (let t = 0; t < index.count; t += 3) {
-                        
-                        // 1. Ler índices (Lento em JS puro dentro de loops gigantes)
-                        const i1 = index.getX(t);
-                        const i2 = index.getX(t+1);
-                        const i3 = index.getX(t+2);
-
-                        // 2. Extrair vértices
-                        _vA.fromBufferAttribute(posAttr, i1);
-                        _vB.fromBufferAttribute(posAttr, i2);
-                        _vC.fromBufferAttribute(posAttr, i3);
-
-                        // 3. Multiplicação de Matrizes (MUITO LENTO se feito milhares de vezes)
-                        _vA.applyMatrix4(matrixWorld);
-                        _vB.applyMatrix4(matrixWorld);
-                        _vC.applyMatrix4(matrixWorld);
-
-                        // 4. Matemática de Triângulo
-                        _tri.set(_vA, _vB, _vC);
-                        _tri.closestPointToPoint(_checkPos, _closestPoint);
-
-                        const distSq = _checkPos.distanceToSquared(_closestPoint);
-                        
-                        // Só aplicamos força se estiver perto, MAS já pagámos o preço do cálculo acima
-                        if (distSq < this.softObstacleRadius * this.softObstacleRadius) {
-                             const dist = Math.sqrt(distSq);
-                             _obsForce.subVectors(_checkPos, _closestPoint).normalize();
-                             const strength = (1.0 - dist / this.softObstacleRadius) * this.softObstacleWeight;
-                             b.acceleration.addScaledVector(_obsForce, strength * this.maxForce * 4.0);
-                        }
-                    }
-                }
+            // 3. Se estiver dentro do raio, empurra para fora
+            if (distSq < radius * radius) {
+                const dist = Math.sqrt(distSq);
+                
+                // Vetor de direção: Do Obstáculo PARA o Peixe
+                _obsForce.subVectors(b.position, _vA).normalize();
+                
+                // Quanto mais perto, mais forte o empurrão
+                const strength = (1.0 - dist / radius);
+                
+                // Aplica a força
+                b.acceleration.addScaledVector(_obsForce, strength * this.maxForce * 5.0);
             }
         }
       }
@@ -285,6 +259,17 @@ class MyFlock extends THREE.Group {
       
       _diff.copy(b.velocity).multiplyScalar(dt);
       b.position.add(_diff);
+
+      // Terrain collision - keep fish above ground
+      if (this.terrain) {
+        const groundHeight = this.terrain.getHeightAt(b.position.x, b.position.z);
+        const minY = groundHeight + this.minHeightAboveGround;
+        if (b.position.y < minY) {
+          b.position.y = minY;
+          // Push velocity upward if going down
+          if (b.velocity.y < 0) b.velocity.y = Math.abs(b.velocity.y) * 0.5;
+        }
+      }
 
       const dampFactor = Math.max(0, 1 - this.velocityDamping * dt);
       b.velocity.multiplyScalar(dampFactor);

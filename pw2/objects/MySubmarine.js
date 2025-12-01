@@ -301,6 +301,16 @@ class MySubmarine extends THREE.Object3D {
             this.translateX(this.forwardSpeed * deltaTime);
             this.position.y += this.verticalSpeed * deltaTime;
 
+        // Terrain collision - keep submarine above ground
+        if (this.terrain) {
+            const groundHeight = this.terrain.getHeightAt(this.position.x, this.position.z);
+            const minY = groundHeight + 2.0; // Keep submarine at least 1 unit above ground
+            if (this.position.y < minY) {
+                this.position.y = minY;
+                this.verticalSpeed = Math.max(0, this.verticalSpeed); // Stop downward movement
+            }
+        }
+
         if (this.mainPropeller) {
             this.mainPropeller.rotation.z += this.propellerSpeed * deltaTime;
         }
