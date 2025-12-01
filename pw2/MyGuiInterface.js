@@ -139,6 +139,59 @@ class MyGuiInterface  {
         });
         
         bvhFolder.open();
+
+        // --- SUBMARINE LIGHTS FOLDER ---
+        const lightsFolder = this.datgui.addFolder('Submarine Lights');
+        
+        if (this.contents.submarine) {
+            const sub = this.contents.submarine;
+            const lc = sub.lightControls;
+            
+            // Front spotlight controls
+            const frontFolder = lightsFolder.addFolder('Front Light');
+            frontFolder.add(lc, 'frontLightOn').name('Enable').onChange(v => {
+                if (sub.spotLight) sub.spotLight.visible = v;
+                // Update dome glass material
+                if (sub.dome && sub.dome.material) {
+                    if (v) {
+                        // Light on: make glass emissive with spotlight color
+                        sub.dome.material.emissive.copy(sub.spotLight.color);
+                        sub.dome.material.emissiveIntensity = 1;
+                    } else {
+                        // Light off: remove emissive
+                        sub.dome.material.emissive.setHex(0x000000);
+                        sub.dome.material.emissiveIntensity = 0;
+                    }
+                }
+            });
+            frontFolder.addColor(lc, 'frontLightColor').name('Color').onChange(v => {
+                if (sub.spotLight) {
+                    sub.spotLight.color.set(v);
+                    // Update dome emissive color if light is on
+                    if (lc.frontLightOn && sub.dome && sub.dome.material) {
+                        sub.dome.material.emissive.copy(sub.spotLight.color);
+                    }
+                }
+            });
+            frontFolder.add(lc, 'frontLightIntensity', 50, 400, 10).name('Intensity').onChange(v => {
+                if (sub.spotLight) sub.spotLight.intensity = v;
+            });
+            frontFolder.add(lc, 'frontLightDecay', 1.0, 5.0, 0.1).name('Decay (Attenuation)').onChange(v => {
+                if (sub.spotLight) sub.spotLight.decay = v;
+            });
+            frontFolder.open();
+            
+            // Warning light controls
+            const warningFolder = lightsFolder.addFolder('Warning Light');
+            warningFolder.add(lc, 'warningLightOn').name('Enable').onChange(v => {
+                if (sub.warningLight) sub.warningLight.visible = v;
+                if (sub.warningBulb) sub.warningBulb.visible = v;
+            });
+            warningFolder.add(lc, 'warningFlashSpeed', 0.5, 5.0, 0.1).name('Flash Speed (Hz)');
+            warningFolder.open();
+            
+            lightsFolder.open();
+        }
     }
 }
 

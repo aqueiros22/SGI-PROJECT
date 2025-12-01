@@ -61,6 +61,16 @@ class MySubmarine extends THREE.Object3D {
         this.linearDamping = 0.25;        // passive slowdown when no input
         this.verticalDamping = 0.25;
 
+        // Light control parameters (for GUI)
+        this.lightControls = {
+            frontLightOn: true,
+            frontLightColor: '#ffdd88', // Will be set correctly after spotlight creation
+            frontLightIntensity: 200,
+            frontLightDecay: 3.5,
+            warningLightOn: true,
+            warningFlashSpeed: 2.0 // flashes per second
+        };
+
         // Input state
         this._input = {
             incFwd: 0,   // W
@@ -122,6 +132,14 @@ class MySubmarine extends THREE.Object3D {
         dome.position.x = hullLength / 2 + 0.3 * scale -0.8;
         dome.rotation.z = -Math.PI / 2;
         this.add(dome);
+        this.dome = dome; // Store reference for light effects
+
+        // Interior light for dome illumination
+        const domeLight = new THREE.PointLight(0xffffff, 2, 3);
+        domeLight.position.copy(dome.position);
+        domeLight.position.y -= 0.2 * scale; // Slightly below dome center
+        this.add(domeLight);
+        this.domeLight = domeLight;
 
         // Cockpit base ring (connects dome to hull)
         const ringGeometry = new THREE.TorusGeometry(hullRadius, 0.08 * scale, 8, 16);
@@ -176,8 +194,33 @@ class MySubmarine extends THREE.Object3D {
         const periscopeGroup = new THREE.Group();
         periscopeGroup.add(periscope);
         periscopeGroup.add(head);
+        
+        // Warning light on top of periscope (red flashing)
+        // Stronger attenuation to simulate water absorption
+        const warningLight = new THREE.PointLight(0xff0000, 15, 5, 3.0);
+        warningLight.position.set(0, periscopeLength + 0.15 * scale, 0);
+        periscopeGroup.add(warningLight);
+        
+        // Small red sphere as visual indicator
+        const warningBulbGeom = new THREE.SphereGeometry(0.08 * scale, 8, 8);
+        const warningBulbMat = new THREE.MeshStandardMaterial({
+            color: 0xff0000,
+            emissive: 0xff0000,
+            emissiveIntensity: 1.0,
+            metalness: 0.2,
+            roughness: 0.3
+        });
+        const warningBulb = new THREE.Mesh(warningBulbGeom, warningBulbMat);
+        warningBulb.position.copy(warningLight.position);
+        periscopeGroup.add(warningBulb);
+        
         periscopeGroup.position.set(towerX + 0.3, hullRadius + towerHeight, 0);
         this.add(periscopeGroup);
+        
+        // Store references for animation
+        this.warningLight = warningLight;
+        this.warningBulb = warningBulb;
+        this.warningTime = 0;
 
         // Propeller assembly
         const propellerGroup = new THREE.Group();
@@ -263,6 +306,46 @@ class MySubmarine extends THREE.Object3D {
 
         this.add(landingGear);
         this.landingGear = landingGear;
+
+        // === FRONT SPOTLIGHT ===
+        // Create a yellowish spotlight pointing forward and down
+        // Stronger attenuation to simulate water absorption
+        const spotLightColor = 0xffdd88;
+        const spotLight = new THREE.SpotLight(spotLightColor, 200);
+        spotLight.position.set(hullLength / 2 + 0.5 * scale, 0, 0); // Front of submarine
+        spotLight.angle = Math.PI / 6; // 30 degree cone
+        spotLight.penumbra = 0.4; // Softer edges in water
+        spotLight.decay = 3; // Much stronger decay for underwater
+        spotLight.distance = 25; // Shorter range due to water absorption
+        
+        // Initialize light controls with actual light values
+        this.lightControls.frontLightColor = '#' + spotLightColor.toString(16).padStart(6, '0');
+        this.lightControls.frontLightIntensity = 200;
+        this.lightControls.frontLightDecay = 3;
+        
+        // Enable shadows
+        spotLight.castShadow = true;
+        spotLight.shadow.mapSize.width = 1024;
+        spotLight.shadow.mapSize.height = 1024;
+        spotLight.shadow.camera.near = 0.5;
+        spotLight.shadow.camera.far = 15; // Match distance
+        spotLight.shadow.bias = -0.0001;
+        
+        // Target for the spotlight (points forward and down)
+        const spotTarget = new THREE.Object3D();
+        spotTarget.position.set(hullLength / 2 + 10 * scale, -5, 0);
+        this.add(spotTarget);
+        spotLight.target = spotTarget;
+        
+        this.add(spotLight);
+        this.spotLight = spotLight;
+        this.spotTarget = spotTarget;
+        
+        // Initialize dome emissive based on light state
+        if (this.dome && this.dome.material && this.lightControls.frontLightOn) {
+            this.dome.material.emissive = new THREE.Color(spotLightColor);
+            this.dome.material.emissiveIntensity = 1;
+        }
     }
 
     /**
@@ -301,7 +384,7 @@ class MySubmarine extends THREE.Object3D {
             this.translateX(this.forwardSpeed * deltaTime);
             this.position.y += this.verticalSpeed * deltaTime;
 
-            
+
         // Terrain collision - keep submarine above ground
         if (this.terrain) {
             const groundHeight = this.terrain.getHeightAt(this.position.x, this.position.z);
@@ -322,6 +405,19 @@ class MySubmarine extends THREE.Object3D {
         }
         if (this.sideThruster2) {
             this.sideThruster2.rotation.x -= this.propellerSpeed * 0.5 * deltaTime;
+        }
+
+        // Animate warning light (flashing red)
+        if (this.warningLight && this.warningBulb && this.lightControls.warningLightOn) {
+            this.warningTime += deltaTime;
+            const flashSpeed = this.lightControls.warningFlashSpeed; // Use GUI parameter
+            const flashCycle = Math.sin(this.warningTime * flashSpeed * Math.PI * 2) * 0.5 + 0.5;
+            
+            // Pulsate light intensity
+            this.warningLight.intensity = 2 + flashCycle * 8;
+            
+            // Pulsate bulb emissive
+            this.warningBulb.material.emissiveIntensity = 0.5 + flashCycle * 1.5;
         }
     }
 
