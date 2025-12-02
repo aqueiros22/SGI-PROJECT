@@ -369,8 +369,8 @@ class MyContents  {
         try { this.applyFishNoiseParams(); } catch (e) {}
 
         // Add Shark
-        const shark = new MyShark({ scale: 3 });
-        shark.position.set(-20, -2, 40);
+        const shark = new MyShark();
+        shark.position.set(-10, 3, 20);
         // Set patrol path for the shark
         shark.setPatrolPath(new THREE.Vector3(-5, 4, -5), 8, 1.5);
         this.app.scene.add(shark);

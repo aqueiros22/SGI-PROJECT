@@ -9,7 +9,7 @@ class MyShark extends THREE.Object3D {
         super();
 
         const {
-            scale = 1.0,
+            scale = 1.8,
             modelPath = 'models/Shark.glb'
         } = params;
 
