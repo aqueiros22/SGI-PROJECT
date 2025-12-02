@@ -6,10 +6,14 @@ class MyRock extends THREE.Object3D {
 
     const size = opts.size ?? 0.8;
     const detail = opts.detail ?? 1;
+    // If a displacement map is supplied, increase tessellation so vertex
+    // displacement produces smooth results instead of faceted triangles.
+    const wantsDisplacement = !!(opts.displacementMap);
+    const effectiveDetail = wantsDisplacement ? Math.max(detail, 3) : detail;
     const irregularity = opts.irregularity ?? 0.25;
     const color = opts.color ?? 0x777777;
 
-    const geometry = new THREE.IcosahedronGeometry(size, detail);
+    const geometry = new THREE.IcosahedronGeometry(size, effectiveDetail);
 
 
     const posAttr = geometry.attributes.position;
@@ -113,12 +117,6 @@ class MyRock extends THREE.Object3D {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.add(mesh);
-
-    // Optionally add a thin interior shell to reduce the appearance of hollowness
-    const inner = opts.innerShell !== undefined ? opts.innerShell : true;
-    // make inner shell slightly larger than outer mesh so its backfaces hide silhouette seams
-    const innerScale = opts.innerShellScale !== undefined ? opts.innerShellScale : 1.02;
-    // inner shell removed: rocks will be single-mesh only (no back-face inner shell)
   }
 
   setPos(x, y, z) {
