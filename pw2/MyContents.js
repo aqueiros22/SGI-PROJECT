@@ -468,20 +468,26 @@ class MyContents  {
             const obj = hit.object;
 
             // Highlight Logic
-            // 1. Deselect previous
-            if (this.lastPickedObj && this.lastPickedObj !== obj) {
+            // Always deselect previous object first
+            if (this.lastPickedObj) {
                 if (this.lastPickedObj.material && this.lastPickedColorHex !== null) {
                     this.lastPickedObj.material.emissive.setHex(this.lastPickedColorHex);
                 }
-                this.lastPickedObj = null;
             }
 
-            // 2. Select new
-            if (obj.material) {
-                this.lastPickedObj = obj;
+            // Select new object (only if it's different from the previous)
+            if (obj.material && obj !== this.lastPickedObj) {
                 this.lastPickedColorHex = obj.material.emissive.getHex();
                 obj.material.emissive.setHex(0xff0000); // Red highlight
+                this.lastPickedObj = obj;
                 console.log("Selected:", obj.name || obj.type, "at", hit.point);
+            } else if (obj === this.lastPickedObj) {
+                // Clicking the same object again deselects it
+                this.lastPickedObj = null;
+                this.lastPickedColorHex = null;
+            } else {
+                this.lastPickedObj = null;
+                this.lastPickedColorHex = null;
             }
         } else {
             // Clicked void -> Deselect
@@ -490,6 +496,7 @@ class MyContents  {
                     this.lastPickedObj.material.emissive.setHex(this.lastPickedColorHex);
                 }
                 this.lastPickedObj = null;
+                this.lastPickedColorHex = null;
             }
         }
     }
