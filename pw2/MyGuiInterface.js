@@ -193,6 +193,72 @@ class MyGuiInterface  {
             
             lightsFolder.open();
         }
+
+        // --- SHARK CONTROLS ---
+        if (this.contents.shark) {
+            const shark = this.contents.shark;
+            const sp = shark.swimPath || { center: new THREE.Vector3(0, 4, 0), radius: 8, height: 0 };
+            const sharkFolder = this.datgui.addFolder('Shark');
+
+            // Backing params for GUI
+            const p = {
+                centerX: sp.center.x,
+                centerY: sp.center.y,
+                centerZ: sp.center.z,
+                radius: sp.radius,
+                duration: shark.pathDuration || 120,
+                speed: shark.swimSpeed || 1.0,
+                height: sp.height || 0,
+                headingFix: (shark.model && shark.model.rotation) ? shark.model.rotation.y : 0,
+                showGizmo: !!(shark.forwardGizmo ? shark.forwardGizmo.visible : true),
+                gizmoLength: shark.forwardGizmoLength || 2.0,
+                gizmoOffset: shark.forwardGizmoOffset || 0.5,
+                gizmoMode: shark.gizmoMode || 'model'
+            };
+
+            const applyCenter = () => {
+                if (!shark.swimPath) shark.setPatrolPath(new THREE.Vector3(0, 4, 0), 8, 0);
+                shark.swimPath.center.set(p.centerX, p.centerY, p.centerZ);
+            };
+            const applyRadius = () => { if (shark.swimPath) shark.swimPath.radius = Math.max(0.01, p.radius); };
+            const applyHeight = () => { if (shark.swimPath) shark.swimPath.height = Math.max(0, p.height); };
+            const applyTiming = () => { shark.pathDuration = Math.max(0.1, p.duration); shark.swimSpeed = Math.max(0.001, p.speed); };
+            const applyHeading = () => { if (shark.model) shark.model.rotation.y = p.headingFix; };
+            const applyGizmo = () => {
+                shark.forwardGizmoLength = p.gizmoLength;
+                shark.forwardGizmoOffset = p.gizmoOffset;
+                shark.gizmoMode = p.gizmoMode;
+                if (shark.forwardGizmo) {
+                    shark.forwardGizmo.visible = p.showGizmo;
+                    if (typeof shark.forwardGizmo.setLength === 'function') shark.forwardGizmo.setLength(p.gizmoLength);
+                    // Position/orientation is updated every frame in MyShark.update
+                }
+            };
+
+            sharkFolder.add(p, 'centerX', -50, 50, 0.1).name('Center X').onChange(applyCenter);
+            sharkFolder.add(p, 'centerY', -10, 50, 0.1).name('Center Y').onChange(applyCenter);
+            sharkFolder.add(p, 'centerZ', -50, 50, 0.1).name('Center Z').onChange(applyCenter);
+            sharkFolder.add(p, 'radius', 0.1, 50, 0.1).name('Radius').onChange(applyRadius);
+            sharkFolder.add(p, 'duration', 5, 600, 1).name('Lap Duration (s)').onChange(applyTiming);
+            sharkFolder.add(p, 'speed', 0.1, 5.0, 0.05).name('Speed Factor').onChange(applyTiming);
+            sharkFolder.add(p, 'height', 0, 10, 0.05).name('Height').onChange(applyHeight);
+            sharkFolder.add(p, 'headingFix', -Math.PI, Math.PI, 0.01).name('Heading Fix (rad)').onChange(applyHeading);
+            // Forward gizmo controls
+            sharkFolder.add(p, 'showGizmo').name('Show Forward Gizmo').onChange(applyGizmo);
+            sharkFolder.add(p, 'gizmoMode', [ 'model', 'path' ]).name('Gizmo Mode').onChange(applyGizmo);
+            sharkFolder.add(p, 'gizmoLength', 0.1, 10.0, 0.1).name('Gizmo Length').onChange(applyGizmo);
+            sharkFolder.add(p, 'gizmoOffset', -5.0, 5.0, 0.05).name('Gizmo Offset Z').onChange(applyGizmo);
+
+            // Utility: set center to current position quickly
+            sharkFolder.add({ setCenterHere: () => {
+                p.centerX = shark.position.x;
+                p.centerY = shark.position.y;
+                p.centerZ = shark.position.z;
+                applyCenter();
+            }}, 'setCenterHere').name('Center Here');
+
+            sharkFolder.open();
+        }
     }
 }
 

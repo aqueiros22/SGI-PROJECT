@@ -370,9 +370,11 @@ class MyContents  {
 
         // Add Shark
         const shark = new MyShark();
-        shark.position.set(-10, 3, 20);
-        // Set patrol path for the shark
-        shark.setPatrolPath(new THREE.Vector3(-5, 4, -5), 8, 1.5);
+        // Very slow, constant-height circular path
+        shark.swimSpeed = 1.0;        // factor applied to time progression
+        shark.pathDuration = 120;     // seconds per full circle (effective = pathDuration / swimSpeed)
+        shark.position.set(-10, 4, 20);
+        shark.setPatrolPath(new THREE.Vector3(-5, 4, -5), 0.0001, 0); // height=0 -> constant Y
         this.app.scene.add(shark);
         this.shark = shark;
     }
@@ -389,7 +391,7 @@ class MyContents  {
         // === UNDERWATER LIGHTING SETUP ===
         
         // Main directional light simulating sun rays penetrating water (subtle blueish tone)
-        const sunLight = new THREE.DirectionalLight(0x9dc5e0, 1.5);
+        const sunLight = new THREE.DirectionalLight(0x557799, 1.5);
         sunLight.position.set(10, 30, 15);
         sunLight.castShadow = true;
         sunLight.shadow.mapSize.width = 4096;
@@ -674,6 +676,11 @@ class MyContents  {
 
         if (this.submarine && typeof this.submarine.update === 'function') {
             this.submarine.update(deltaTime, t);
+        }
+
+        // Update Shark (animation mixer + patrol path)
+        if (this.shark && typeof this.shark.update === 'function') {
+            this.shark.update(deltaTime);
         }
 
 
