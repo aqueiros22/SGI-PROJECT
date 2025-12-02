@@ -188,7 +188,7 @@ class MyContents  {
 
         // Rocks
         if (!this.rockParams) {
-            this.rockParams = { useDisplacement: true, bumpMap: 'textures/rock_bump.png', displacementMap: 'textures/rock_disp.png', bumpScale: 0.06, displacementScale: 0.01, detail: 1, uvRepeat: 2 };
+            this.rockParams = { useDisplacement: true, bumpMap: 'textures/rock_bump.png', displacementMap: 'textures/rock_disp.png', bumpScale: 0.1, displacementScale: 0.0005, detail: 1, uvRepeat: 2 };
         }
         this.rebuildRocks();
 
