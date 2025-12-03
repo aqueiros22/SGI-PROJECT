@@ -25,44 +25,6 @@
 <body>
     <div id="canvas"></div>
     <div id="camera"></div>
-    <!-- Submarine HUD overlay (visible only in Underwater camera) -->
-    <div id="hud" class="hidden">
-      <div class="hud-vignette"></div>
-
-      <!-- Central reticle with sonar sweep -->
-      <div class="hud-reticle">
-        <div class="hud-sonar"></div>
-      </div>
-
-      <!-- Top roll arc and heading readout -->
-      <div class="hud-top">
-        <div class="hud-roll">
-          <div class="hud-roll-arc"></div>
-          <div id="hud-roll-pointer" class="hud-roll-pointer"></div>
-        </div>
-        <div class="hud-heading-readout">HDG <span id="hud-heading">0</span>°</div>
-      </div>
-
-      <!-- Left: speed bar -->
-      <div class="hud-gauge hud-speed-gauge">
-        <div class="hud-gauge-label">SPD</div>
-        <div class="hud-gauge-track"><div id="hud-speed-bar" class="hud-gauge-fill" style="height:0%"></div></div>
-        <div class="hud-gauge-value"><span id="hud-speed">0.0</span></div>
-      </div>
-
-      <!-- Right: depth bar -->
-      <div class="hud-gauge hud-depth-gauge">
-        <div class="hud-gauge-label">DEPTH</div>
-        <div class="hud-gauge-track"><div id="hud-depth-bar" class="hud-gauge-fill" style="height:0%"></div></div>
-        <div class="hud-gauge-value"><span id="hud-depth">0.0</span></div>
-      </div>
-
-   
-      <!-- Bottom-right: warnings -->
-      <div class="hud-warnings">
-        <div id="hud-warning-depth" class="hud-warning">DEPTH</div>
-      </div>
-    </div>
     <script type="module" src="main.js"></script>
 </body>
 

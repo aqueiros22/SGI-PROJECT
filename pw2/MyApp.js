@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { PeriscopePass } from './shaders/PeriscopePass.js';
+import { PeriscopeHUD } from './shaders/PeriscopeHUD.js';
 import { MyContents } from './MyContents.js';
 import { MyGuiInterface } from './MyGuiInterface.js';
 import Stats from 'three/addons/libs/stats.module.js'
@@ -40,6 +42,23 @@ class MyApp  {
             focus: 10.0,
             aperture: 0.0,
             maxblur: 0.005
+        }
+
+        // Periscope post-processing
+        this.periscopeComposer = null
+        this.periscopePass = null
+        this.periscopeHUD = null
+        this.periscopeParams = {
+            enabled: true,
+            vignetteRadius: 0.85,
+            vignetteSoftness: 0.05,
+            borderWidth: 0.08,
+            tintStrength: 0.4,
+            dirtOpacity: 0.5,
+            dofEnabled: true,
+            dofFocus: 8.0,
+            dofAperture: 0.001,
+            dofMaxblur: 0.008
         }
     }
     /**
@@ -83,7 +102,7 @@ class MyApp  {
      * initializes post-processing effects (EffectComposer with Depth of Field)
      */
     initPostProcessing() {
-        // Create EffectComposer
+        // Create EffectComposer for FreeFly camera
         this.composer = new EffectComposer(this.renderer);
 
         // RenderPass renders the scene normally first
@@ -98,6 +117,47 @@ class MyApp  {
             maxblur: this.dofParams.maxblur
         });
         this.composer.addPass(this.bokehPass);
+
+        // Create separate EffectComposer for Periscope/Submarine camera
+        this.initPeriscopePostProcessing();
+    }
+
+    /**
+     * initializes periscope post-processing effects
+     */
+    initPeriscopePostProcessing() {
+        this.periscopeComposer = new EffectComposer(this.renderer);
+
+        // RenderPass for periscope
+        const periscopeRenderPass = new RenderPass(this.scene, this.cameras['Submarine']);
+        this.periscopeComposer.addPass(periscopeRenderPass);
+        this.periscopeRenderPass = periscopeRenderPass;
+
+        // Bokeh pass for periscope DoF
+        this.periscopeBokehPass = new BokehPass(this.scene, this.cameras['Submarine'], {
+            focus: this.periscopeParams.dofFocus,
+            aperture: this.periscopeParams.dofAperture,
+            maxblur: this.periscopeParams.dofMaxblur
+        });
+        this.periscopeComposer.addPass(this.periscopeBokehPass);
+
+        // Periscope effect pass (tint, vignette, crosshair, dirt, circular clip)
+        this.periscopePass = new PeriscopePass({
+            vignetteRadius: this.periscopeParams.vignetteRadius,
+            vignetteSoftness: this.periscopeParams.vignetteSoftness,
+            borderWidth: this.periscopeParams.borderWidth,
+            tintColor: new THREE.Color(0.7, 1.0, 0.6),
+            tintStrength: this.periscopeParams.tintStrength,
+            dirtOpacity: this.periscopeParams.dirtOpacity
+        });
+        this.periscopeComposer.addPass(this.periscopePass);
+
+        // Create HUD for coordinates display
+        this.periscopeHUD = new PeriscopeHUD({
+            fontSize: 24,
+            color: '#00ff66'
+        });
+        this.periscopeHUD.setVisible(false);
     }
 
     /**
@@ -116,7 +176,7 @@ class MyApp  {
         const underwater = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
         underwater.position.set(0.5, 0.8, 2.0)
         underwater.lookAt(1.5, 0.8, 2.0);
-    this.cameras['Submarine'] = underwater
+        this.cameras['Submarine'] = underwater
 
         // Fixed aquarium view (estática, mais afastada)
         const fixed = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
@@ -217,6 +277,11 @@ class MyApp  {
             if (this.composer) {
                 this.composer.setSize(window.innerWidth, window.innerHeight);
             }
+            
+            // Update periscope composer size
+            if (this.periscopeComposer) {
+                this.periscopeComposer.setSize(window.innerWidth, window.innerHeight);
+            }
         }
     }
     /**
@@ -251,8 +316,47 @@ class MyApp  {
             this.controls.update();
         }
 
-        // render the scene (use composer for DoF on FreeFly camera, else standard render)
-        if (this.composer && this.dofParams.enabled && this.activeCameraName === 'FreeFly') {
+        // render the scene (use composer for DoF on FreeFly camera, periscope for Submarine, else standard render)
+        if (this.activeCameraName === 'Submarine' && this.periscopeComposer && this.periscopeParams.enabled) {
+            // Update periscope camera reference
+            if (this.periscopeRenderPass) {
+                this.periscopeRenderPass.camera = this.activeCamera;
+            }
+            if (this.periscopeBokehPass) {
+                this.periscopeBokehPass.camera = this.activeCamera;
+                // Update DoF params
+                if (this.periscopeParams.dofEnabled && this.periscopeBokehPass.uniforms) {
+                    this.periscopeBokehPass.uniforms['focus'].value = this.periscopeParams.dofFocus;
+                    this.periscopeBokehPass.uniforms['aperture'].value = this.periscopeParams.dofAperture;
+                    this.periscopeBokehPass.uniforms['maxblur'].value = this.periscopeParams.dofMaxblur;
+                } else if (this.periscopeBokehPass.uniforms) {
+                    this.periscopeBokehPass.uniforms['aperture'].value = 0;
+                }
+            }
+            // Update periscope pass params
+            if (this.periscopePass && this.periscopePass.uniforms) {
+                this.periscopePass.uniforms.uVignetteRadius.value = this.periscopeParams.vignetteRadius;
+                this.periscopePass.uniforms.uVignetteSoftness.value = this.periscopeParams.vignetteSoftness;
+                this.periscopePass.uniforms.uBorderWidth.value = this.periscopeParams.borderWidth;
+                this.periscopePass.uniforms.uTintStrength.value = this.periscopeParams.tintStrength;
+                this.periscopePass.uniforms.uDirtOpacity.value = this.periscopeParams.dirtOpacity;
+            }
+            
+            // Update HUD
+            if (this.periscopeHUD && this.contents && this.contents.submarine) {
+                this.periscopeHUD.updateCoordinates(this.contents.submarine);
+                this.periscopeHUD.setVisible(true);
+                this.periscopeHUD.render(true);
+            }
+            
+            this.periscopeComposer.render();
+        } else if (this.composer && this.dofParams.enabled && this.activeCameraName === 'FreeFly') {
+            // Hide periscope HUD when not in submarine view
+            if (this.periscopeHUD) {
+                this.periscopeHUD.setVisible(false);
+                this.periscopeHUD.render(false);
+            }
+            
             // Update BokehPass uniforms from dofParams
             if (this.bokehPass && this.bokehPass.uniforms) {
                 this.bokehPass.uniforms['focus'].value = this.dofParams.focus;
@@ -261,6 +365,12 @@ class MyApp  {
             }
             this.composer.render();
         } else {
+            // Hide periscope HUD for other cameras
+            if (this.periscopeHUD) {
+                this.periscopeHUD.setVisible(false);
+                this.periscopeHUD.render(false);
+            }
+            
             this.renderer.render(this.scene, this.activeCamera);
         }
 

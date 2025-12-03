@@ -49,6 +49,24 @@ class MyGuiInterface  {
         dofFolder.add(this.app.dofParams, 'maxblur', 0.0, 0.02, 0.001).name('Max Blur');
         dofFolder.open();
 
+        // Periscope HUD controls (for Submarine camera)
+        const periscopeFolder = this.datgui.addFolder('Periscope HUD');
+        periscopeFolder.add(this.app.periscopeParams, 'enabled').name('Enable Periscope');
+        periscopeFolder.add(this.app.periscopeParams, 'vignetteRadius', 0.5, 1.0, 0.01).name('Viewport Radius');
+        periscopeFolder.add(this.app.periscopeParams, 'borderWidth', 0.0, 0.2, 0.01).name('Border Width');
+        periscopeFolder.add(this.app.periscopeParams, 'tintStrength', 0.0, 1.0, 0.05).name('Tint Strength');
+        periscopeFolder.add(this.app.periscopeParams, 'dirtOpacity', 0.0, 1.0, 0.05).name('Lens Dirt');
+        
+        // Periscope DoF sub-folder
+        const periscopeDofFolder = periscopeFolder.addFolder('Periscope DoF');
+        periscopeDofFolder.add(this.app.periscopeParams, 'dofEnabled').name('Enable DoF');
+        periscopeDofFolder.add(this.app.periscopeParams, 'dofFocus', 1.0, 50.0, 0.5).name('Focus');
+        periscopeDofFolder.add(this.app.periscopeParams, 'dofAperture', 0.0, 0.005, 0.0001).name('Aperture');
+        periscopeDofFolder.add(this.app.periscopeParams, 'dofMaxblur', 0.0, 0.02, 0.001).name('Max Blur');
+        periscopeDofFolder.open();
+        
+        periscopeFolder.open();
+
         // Global Current (wind) controls for coral sway
         const windFolder = this.datgui.addFolder('Current (Sway)');
         windFolder.add(this.contents.wind, 'speed', 0.1, 2.0, 0.05).name('Speed');
