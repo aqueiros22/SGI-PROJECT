@@ -13,6 +13,7 @@ import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
 import { MyShark } from './objects/MyShark.js';
 
+
 // --- BVH IMPORTS & SETUP ---
 import { 
     MeshBVH, 
@@ -371,8 +372,6 @@ class MyContents  {
         // Add Shark
         const shark = new MyShark();
         shark.position.set(-10, 3, 20);
-        // Set patrol path for the shark
-        shark.setPatrolPath(new THREE.Vector3(-5, 4, -5), 8, 1.5);
         this.app.scene.add(shark);
         this.shark = shark;
     }
@@ -392,8 +391,8 @@ class MyContents  {
         const sunLight = new THREE.DirectionalLight(0x9dc5e0, 1.5);
         sunLight.position.set(10, 30, 15);
         sunLight.castShadow = true;
-        sunLight.shadow.mapSize.width = 4096;
-        sunLight.shadow.mapSize.height = 4096;
+        sunLight.shadow.mapSize.width = 1028;
+        sunLight.shadow.mapSize.height = 1028;
         sunLight.shadow.camera.near = 0.5;
         sunLight.shadow.camera.far = 100;
         sunLight.shadow.camera.left = -50;
@@ -729,6 +728,11 @@ class MyContents  {
             this.bvhHelper.update();
         }
         this.submarineHelpers.forEach(helper => helper.update());
+
+        // Update Shark
+        if (this.shark && typeof this.shark.update === 'function') {
+            this.shark.update(t, activeCam);
+        }
         
     }
 }
