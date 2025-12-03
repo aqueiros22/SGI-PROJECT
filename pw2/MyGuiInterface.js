@@ -48,45 +48,6 @@ class MyGuiInterface  {
         windFolder.add(this.contents.wind, 'angleDeg', 0, 360, 1).name('Direction');
         windFolder.open();
 
-        // Bubbles controls (apply to all MyBubbleGroup instances in bubblesGroup)
-        const bubblesFolder = this.datgui.addFolder('Bubbles (Vents)');
-        // default values match typical MyBubbleGroup defaults
-        this._bubbleParams = {
-            riseHeight: 20.0,
-            ascendSpeed: 1,
-            lifeMin: 5,
-            lifeMax: 10,
-            swirlStrength: 0.8,
-            spawnRate: 8
-        };
-
-        const applyToAll = () => {
-            if (!this.contents || !this.contents.bubblesGroup) return;
-            this.contents.bubblesGroup.traverse(obj => {
-                // target MyBubbleGroup instances (they have a _bubbles array)
-                if (!obj || !obj._bubbles) return;
-                obj._riseHeight = this._bubbleParams.riseHeight;
-                obj._ascendSpeed = this._bubbleParams.ascendSpeed;
-                obj._lifeRange = [this._bubbleParams.lifeMin, this._bubbleParams.lifeMax];
-                obj._swirlStrength = this._bubbleParams.swirlStrength;
-                obj._spawnRate = this._bubbleParams.spawnRate;
-                // also update existing bubbles' userData.speed and life so changes take effect immediately
-                for (const b of obj._bubbles) {
-                    if (!b.userData) continue;
-                    b.userData.life = THREE.MathUtils.lerp(obj._lifeRange[0], obj._lifeRange[1], Math.random());
-                    b.userData.speed = obj._ascendSpeed * THREE.MathUtils.lerp(0.9, 1.2, Math.random());
-                }
-            });
-        };
-
-    bubblesFolder.add(this._bubbleParams, 'riseHeight', 0.5, 100.0, 0.1).name('Rise Height').onChange(applyToAll);
-    bubblesFolder.add(this._bubbleParams, 'ascendSpeed', 0.01, 2.0, 0.01).name('Ascend Speed').onChange(applyToAll);
-    bubblesFolder.add(this._bubbleParams, 'lifeMin', 0.1, 20.0, 0.1).name('Life Min').onChange(v => { if (v > this._bubbleParams.lifeMax) this._bubbleParams.lifeMax = v; applyToAll(); });
-    bubblesFolder.add(this._bubbleParams, 'lifeMax', 0.1, 60.0, 0.1).name('Life Max').onChange(v => { if (v < this._bubbleParams.lifeMin) this._bubbleParams.lifeMin = v; applyToAll(); });
-    bubblesFolder.add(this._bubbleParams, 'swirlStrength', 0.0, 10.0, 0.05).name('Swirl Strength').onChange(applyToAll);
-    bubblesFolder.add(this._bubbleParams, 'spawnRate', 0.0, 20.0, 0.1).name('Spawn Rate (b/s)').onChange(applyToAll);
-    bubblesFolder.add({ randomize: () => { this._bubbleParams.lifeMin = 1.6; this._bubbleParams.lifeMax = 3.2; this._bubbleParams.riseHeight = 4.0; this._bubbleParams.swirlStrength = 0.8; this._bubbleParams.spawnRate = 4.0; applyToAll(); } }, 'randomize').name('Reset Bubbles');
-        bubblesFolder.open();
 
         // Small flock controls
         const flockFolder = this.datgui.addFolder('Flock');
@@ -95,7 +56,7 @@ class MyGuiInterface  {
             this.contents.flockCenter = { x: 0.5, y: 3.0, z: 0 };
         }
         if (this.contents.flockParams === undefined) {
-            this.contents.flockParams = { spread: 2.2, avoidRadius: 2.2, panicFactor: 3.0 };
+            this.contents.flockParams = { spread: 2.2, avoidRadius: 4.0, panicFactor: 5.0 };
         }
 
         flockFolder.add(this.contents.flockParams, 'spread', 0.5, 8.0, 0.1).name('spread').onChange(v => {
@@ -109,20 +70,20 @@ class MyGuiInterface  {
             }
         });
         // avoidance controls: radius, repulsion strength, panic impulse
-        flockFolder.add(this.contents.flockParams, 'avoidRadius', 0.2, 8.0, 0.05).name('avoid radius').onChange(v => {
+        flockFolder.add(this.contents.flockParams, 'avoidRadius', 0.0, 10.0, 0.1).name('avoid radius').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.avoidRadius = v;
             }
         });
         // Combined panic factor: controls repulsion strength and immediacy
-        flockFolder.add(this.contents.flockParams, 'panicFactor', 0.0, 8.0, 0.1).name('panic factor').onChange(v => {
+        flockFolder.add(this.contents.flockParams, 'panicFactor', 0.0, 10.0, 0.1).name('panic factor').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.panicFactor = v;
             }
         });
         flockFolder.open();
 
-        // --- NEW FOLDER: OPTIMIZATION & BVH ---
+        // BVH & Optimization folder
         const bvhFolder = this.datgui.addFolder('Optimization & BVH');
         
         bvhFolder.add(this.contents, 'useBVH').name('Enable Acceleration').onChange(val => {
@@ -140,7 +101,7 @@ class MyGuiInterface  {
         
         bvhFolder.open();
 
-        // --- SUBMARINE LIGHTS FOLDER ---
+        // Submarine Lights controls
         const lightsFolder = this.datgui.addFolder('Submarine Lights');
         
         if (this.contents.submarine) {

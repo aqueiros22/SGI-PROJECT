@@ -42,32 +42,33 @@ class MyShark extends THREE.Object3D {
         );
     }
     onModelLoaded(gltf) {
-
         const model = gltf.scene;
+        
         model.traverse((child) => {
-
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
                 if (child.material) {
                     child.material.needsUpdate = true;
+                    if (child.material.emissive === undefined) {
+                        child.material.emissive = new THREE.Color(0x000000);
+                    }
                 }
+                try {
+                    if (child.geometry && !child.geometry.boundsTree && typeof child.geometry.computeBoundsTree === 'function') {
+                        child.geometry.computeBoundsTree();
+                    }
+                } catch(e) {}
             }
         });
 
         try {
             if (this.autoCenter) {
-                const box = new THREE.Box3().setFromObject(model);
-                const c = new THREE.Vector3();
-                box.getCenter(c);
-                if (isFinite(c.x) && isFinite(c.y) && isFinite(c.z)) {
-
-                    model.position.sub(c);
-                    this.modelCenterOffset = c.clone();
+                if (isFinite(center.x) && isFinite(center.y) && isFinite(center.z)) {
+                    model.position.sub(center);
                 }
             }
-        } catch (e) { /* ignore centering errors */ }
-
+        } catch (e) { /* ignore */ }
 
         if (typeof this.headingFix === 'number' && isFinite(this.headingFix)) {
             model.rotation.y += this.headingFix;
@@ -77,13 +78,9 @@ class MyShark extends THREE.Object3D {
         this.model = model;
         this.isLoaded = true;
 
-        // Setup animations if they exist
-
         if (gltf.animations && gltf.animations.length > 0) {
-
             this.mixer = new THREE.AnimationMixer(model);
             this.animations = gltf.animations;
-
             const preferred = gltf.animations.find(a => (a && a.name || '').toLowerCase() === 'swimming_pose');
             const clip = preferred || gltf.animations[0];
             const action = this.mixer.clipAction(clip);
@@ -91,6 +88,7 @@ class MyShark extends THREE.Object3D {
         }
         console.log('Shark model loaded successfully');
     }
+
 
     update(deltaTime) {
 
@@ -104,4 +102,4 @@ class MyShark extends THREE.Object3D {
     }
 }
 
-export { MyShark };
+export { MyShark }

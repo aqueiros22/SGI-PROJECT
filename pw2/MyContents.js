@@ -102,14 +102,12 @@ class MyContents  {
         // Fish noise parameters
         this.fishNoiseParams = { enabled: true, scale: 3.0, amp: 1.0, speed: 0.15 };
 
-        // --- BVH & PICKING PROPERTIES ---
         this.useBVH = false; // Controlled by GUI
         this.showBVHHelper = false; // Controlled by GUI
         this.bvhHelper = null;
         this.submarineHelpers = []; // Helpers for submarine parts
         this.colliderMesh = null; // The merged mesh for flock collision
 
-        // Picking variables
         this.raycaster = new THREE.Raycaster();
         this.mouse = new THREE.Vector2();
         this.lastPickedObj = null;
@@ -239,7 +237,6 @@ class MyContents  {
         const b4 = new MyBubbleGroup({ count: 15, radiusRange: [0.02, 0.06], spread: { x: 0.1, y: 0.3, z: 0.1 }, minSeparation: 0.05, brightness: 0.5, opacity: 0.4 }); b4.position.set(-2, 1.5, -3.0);
         this.bubblesGroup.add(b1, b2, b3, b4);
 
-        // --- BVH SETUP: Merging Geometries for Flock Avoidance ---
         // We collect geometries to merge into one big collider for the flock
         const geometriesToMerge = [];
 
@@ -247,10 +244,7 @@ class MyContents  {
         const processGroup = (group) => {
             group.traverse(child => {
                 if (child.isMesh && child.geometry) {
-                    // 1. Compute bounds tree for INDIVIDUAL picking (Selection)
                     if (!child.geometry.boundsTree) child.geometry.computeBoundsTree();
-
-                    // 2. Clone and transform for merged WORLD collider (Flock Avoidance)
                     const cloneGeo = child.geometry.clone();
                     cloneGeo.applyMatrix4(child.matrixWorld);
                     geometriesToMerge.push(cloneGeo);
@@ -374,6 +368,15 @@ class MyContents  {
         shark.position.set(-10, 3, 20);
         this.app.scene.add(shark);
         this.shark = shark;
+        
+
+        // Make flock panic-avoid both submarine and shark
+        if (this.flock) {
+            // Only use avoidTargets (same panic for both)
+            this.flock.avoidTargets = [submarine, shark];
+            this.flock.avoidRadius = 4.0;
+            this.flock.panicFactor = 5.0;
+        }
     }
 
     /**
@@ -442,7 +445,6 @@ class MyContents  {
         }
     }
 
-    // --- INTERSECTION / PICKING ---
     onPointerMove(event) {
         // Calculate mouse position in normalized device coordinates (-1 to +1)
         this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
@@ -453,29 +455,31 @@ class MyContents  {
         if (!this.app.activeCamera) return;
 
         this.raycaster.setFromCamera(this.mouse, this.app.activeCamera);
-        
-        // When useBVH is true, `firstHitOnly` optimization is available because 
-        // we use `three-mesh-bvh`. This stops raycasting after the first intersection.
+        // Avoid layer filtering issues
+        try { this.raycaster.layers.mask = 0xffffffff; } catch(e) {}
+
         this.raycaster.firstHitOnly = this.useBVH;
 
-        // Select objects to intersect
-        const targets = [this.rocksGroup, this.coralsGroup, this.seaweedsGroup, this.submarine];
+   
+        const targets = [this.rocksGroup, this.coralsGroup, this.seaweedsGroup, this.submarine, this.shark].filter(t => t != null);
+       
+
         const intersects = this.raycaster.intersectObjects(targets, true);
+        
 
         if (intersects.length > 0) {
             const hit = intersects[0];
-            const obj = hit.object;
+            let obj = hit.object;
 
-            // Highlight Logic
             // Always deselect previous object first
             if (this.lastPickedObj) {
-                if (this.lastPickedObj.material && this.lastPickedColorHex !== null) {
+                if (this.lastPickedObj.material && this.lastPickedObj.material.emissive && this.lastPickedColorHex !== null) {
                     this.lastPickedObj.material.emissive.setHex(this.lastPickedColorHex);
                 }
             }
 
             // Select new object (only if it's different from the previous)
-            if (obj.material && obj !== this.lastPickedObj) {
+            if (obj.material && obj.material.emissive && obj !== this.lastPickedObj) {
                 this.lastPickedColorHex = obj.material.emissive.getHex();
                 obj.material.emissive.setHex(0xff0000); // Red highlight
                 this.lastPickedObj = obj;
@@ -489,9 +493,8 @@ class MyContents  {
                 this.lastPickedColorHex = null;
             }
         } else {
-            // Clicked void -> Deselect
             if (this.lastPickedObj) {
-                if (this.lastPickedObj.material && this.lastPickedColorHex !== null) {
+                if (this.lastPickedObj.material && this.lastPickedObj.material.emissive && this.lastPickedColorHex !== null) {
                     this.lastPickedObj.material.emissive.setHex(this.lastPickedColorHex);
                 }
                 this.lastPickedObj = null;
@@ -500,7 +503,8 @@ class MyContents  {
         }
     }
 
-    // --- BVH HELPER ---
+
+    // BVH Helper Update
     updateBVHHelperState() {
         // Clear existing collider helper
         if (this.bvhHelper) {
@@ -531,10 +535,22 @@ class MyContents  {
                     }
                 });
             }
+
+            // Add shark helpers (red as well)
+            if (this.shark) {
+                this.shark.traverse(child => {
+                    if (child.isMesh && child.geometry && child.geometry.boundsTree) {
+                        const helper = new MeshBVHHelper(child, 8);
+                        helper.color.set(0xff0000); // Red for shark
+                        this.app.scene.add(helper);
+                        this.submarineHelpers.push(helper);
+                    }
+                });
+            }
         }
     }
 
-    // --- OTHER METHODS ---
+
     onCameraChanged(name) {
         if (name === 'Submarine') {
             this.app.scene.fog = new THREE.Fog(new THREE.Color(0x153b4a), 5, 30)

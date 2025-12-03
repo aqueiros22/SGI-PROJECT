@@ -35,7 +35,8 @@ class MyFlock extends THREE.Group {
     this.center = options.center || new THREE.Vector3(0, 5, 0);
     this.spread = options.spread || 2.0;
     
-    this.avoidTarget = null; 
+    // Dynamic panic targets (e.g., submarine, shark)
+    this.avoidTargets = options.avoidTargets || null; // array of Object3D or Vector3
     this.avoidRadius = options.avoidRadius !== undefined ? options.avoidRadius : 1.2;
     this.panicFactor = options.panicFactor !== undefined ? options.panicFactor : 3.0;
 
@@ -172,21 +173,25 @@ class MyFlock extends THREE.Group {
         b.acceleration.add(_diff.multiplyScalar(0.8));
       }
 
-      if (this.avoidTarget) {
-         _targetPos.copy(
-             (this.avoidTarget instanceof THREE.Object3D) ? 
-             this.avoidTarget.position : this.avoidTarget 
-         );
-         const distSq = b.position.distanceToSquared(_targetPos);
-         if (distSq < this.avoidRadius * this.avoidRadius) {
+      // Handle panic targets (submarine + shark)
+      if (Array.isArray(this.avoidTargets)) {
+        for (let at = 0; at < this.avoidTargets.length; at++) {
+          const target = this.avoidTargets[at];
+          if (!target) continue;
+          _targetPos.copy(
+            (target instanceof THREE.Object3D) ? target.position : target
+          );
+          const distSq = b.position.distanceToSquared(_targetPos);
+          if (distSq < this.avoidRadius * this.avoidRadius) {
             const dist = Math.sqrt(distSq);
             _diff.subVectors(b.position, _targetPos).normalize();
             const inv = 1.0 - dist / this.avoidRadius;
             _diff.multiplyScalar(this.panicFactor * 1.6 * inv * inv);
             this._limit(_diff, this.maxForce * 2.0);
             b.acceleration.add(_diff);
-            b.velocity.add(_diff.multiplyScalar(0.2)); 
-         }
+            b.velocity.add(_diff.multiplyScalar(0.2));
+          }
+        }
       }
 
       // --- 2. OBSTACLE AVOIDANCE ---
