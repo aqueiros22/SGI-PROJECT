@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { MyContents } from './MyContents.js';
 import { MyGuiInterface } from './MyGuiInterface.js';
 import Stats from 'three/addons/libs/stats.module.js'
@@ -28,6 +31,16 @@ class MyApp  {
         this.gui = null
         this.axis = null
         this.contents = null
+
+        // Post-processing
+        this.composer = null
+        this.bokehPass = null
+        this.dofParams = {
+            enabled: true,
+            focus: 10.0,
+            aperture: 0.0,
+            maxblur: 0.005
+        }
     }
     /**
      * initializes the application
@@ -61,6 +74,30 @@ class MyApp  {
 
         // manage window resizes
         window.addEventListener('resize', this.onResize.bind(this), false );
+
+        // Initialize post-processing (will be fully set up after contents are ready)
+        this.initPostProcessing();
+    }
+
+    /**
+     * initializes post-processing effects (EffectComposer with Depth of Field)
+     */
+    initPostProcessing() {
+        // Create EffectComposer
+        this.composer = new EffectComposer(this.renderer);
+
+        // RenderPass renders the scene normally first
+        const renderPass = new RenderPass(this.scene, this.activeCamera);
+        this.composer.addPass(renderPass);
+        this.renderPass = renderPass;
+
+        // BokehPass for Depth of Field effect
+        this.bokehPass = new BokehPass(this.scene, this.activeCamera, {
+            focus: this.dofParams.focus,
+            aperture: this.dofParams.aperture,
+            maxblur: this.dofParams.maxblur
+        });
+        this.composer.addPass(this.bokehPass);
     }
 
     /**
@@ -148,6 +185,14 @@ class MyApp  {
                 this.controls.enableZoom = true;
                 this.controls.update();
             }
+
+            // Update post-processing camera reference
+            if (this.renderPass) {
+                this.renderPass.camera = this.activeCamera;
+            }
+            if (this.bokehPass) {
+                this.bokehPass.camera = this.activeCamera;
+            }
             else {
                 this.controls.object = this.activeCamera
             }
@@ -167,6 +212,11 @@ class MyApp  {
             this.activeCamera.aspect = window.innerWidth / window.innerHeight;
             this.activeCamera.updateProjectionMatrix();
             this.renderer.setSize( window.innerWidth, window.innerHeight );
+
+            // Update composer size
+            if (this.composer) {
+                this.composer.setSize(window.innerWidth, window.innerHeight);
+            }
         }
     }
     /**
@@ -201,8 +251,18 @@ class MyApp  {
             this.controls.update();
         }
 
-        // render the scene
-        this.renderer.render(this.scene, this.activeCamera);
+        // render the scene (use composer for DoF on FreeFly camera, else standard render)
+        if (this.composer && this.dofParams.enabled && this.activeCameraName === 'FreeFly') {
+            // Update BokehPass uniforms from dofParams
+            if (this.bokehPass && this.bokehPass.uniforms) {
+                this.bokehPass.uniforms['focus'].value = this.dofParams.focus;
+                this.bokehPass.uniforms['aperture'].value = this.dofParams.aperture;
+                this.bokehPass.uniforms['maxblur'].value = this.dofParams.maxblur;
+            }
+            this.composer.render();
+        } else {
+            this.renderer.render(this.scene, this.activeCamera);
+        }
 
         // subsequent async calls to the render loop
         requestAnimationFrame( this.render.bind(this) );

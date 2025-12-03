@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createShieldMesh, updateShield } from '../shaders/Shield.js';
 
 /**
  * MySubmarine - Simple submarine with glass cockpit dome
@@ -70,6 +71,17 @@ class MySubmarine extends THREE.Object3D {
             warningLightOn: true,
             warningFlashSpeed: 2.0 // flashes per second
         };
+
+        // Shield control parameters
+        this.shieldControls = {
+            enabled: false,
+            color: '#00ffff',
+            c: 0.1,           // Fresnel coefficient
+            p: 1.4,           // Fresnel power  
+            pulseSpeed: 2.0,
+            pulseIntensity: 0.15
+        };
+        this.shield = null;
 
         // Input state
         this._input = {
@@ -348,11 +360,8 @@ class MySubmarine extends THREE.Object3D {
         }
     }
 
-    /**
-     * Update submarine animations
-     * @param {number} deltaTime - Time since last frame in seconds
-     */
-    update(deltaTime) {
+
+    update(deltaTime, time = 0) {
         // 1) Handle input -> adjust speeds and heading
         const fAxis = this._input.incFwd - this._input.decFwd; // +1 W, -1 S
         const tAxis = this._input.turnRight - this._input.turnLeft; // +1 D, -1 A
@@ -419,12 +428,64 @@ class MySubmarine extends THREE.Object3D {
             // Pulsate bulb emissive
             this.warningBulb.material.emissiveIntensity = 0.5 + flashCycle * 1.5;
         }
+
+        // Update shield animation
+        if (this.shield && this.shieldControls.enabled) {
+            updateShield(this.shield, time);
+        }
     }
 
     /**
-     * Set propeller speed
-     * @param {number} speed - Rotation speed in radians per second
+     * Create or update shield around submarine
      */
+    createShield() {
+        // Remove existing shield if any
+        if (this.shield) {
+            this.remove(this.shield);
+            this.shield = null;
+        }
+
+        // Create new shield
+        this.shield = createShieldMesh(this, {
+            padding: 0.5,
+            color: this.shieldControls.color,
+            segments: 48
+        });
+        
+        this.shield.visible = this.shieldControls.enabled;
+        this.add(this.shield);
+        
+        // Apply current settings
+        this.updateShieldParams();
+    }
+
+    /**
+     * Update shield parameters from shieldControls
+     */
+    updateShieldParams() {
+        if (this.shield && this.shield.shieldUniforms) {
+            const u = this.shield.shieldUniforms;
+            u.uGlowColor.value.set(this.shieldControls.color);
+            u.uC.value = this.shieldControls.c;
+            u.uP.value = this.shieldControls.p;
+            u.uPulseSpeed.value = this.shieldControls.pulseSpeed;
+            u.uPulseIntensity.value = this.shieldControls.pulseIntensity;
+        }
+    }
+
+    /**
+     * Toggle shield visibility
+     */
+    setShieldEnabled(enabled) {
+        this.shieldControls.enabled = enabled;
+        if (!this.shield && enabled) {
+            this.createShield();
+        }
+        if (this.shield) {
+            this.shield.visible = enabled;
+        }
+    }
+
     setPropellerSpeed(speed) {
         this.propellerSpeed = speed;
     }

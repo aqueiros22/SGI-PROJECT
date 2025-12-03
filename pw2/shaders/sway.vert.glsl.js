@@ -1,6 +1,3 @@
-// GLSL snippets for sway deformation in the vertex shader
-// Exported as ES module strings to keep compatibility without a bundler.
-
 export const swayUniformsGLSL = `
 uniform float uTime; 
 uniform float uAmp; 

@@ -41,6 +41,14 @@ class MyGuiInterface  {
         cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord");
         cameraFolder.open();
 
+        // Depth of Field controls (for FreeFly camera)
+        const dofFolder = this.datgui.addFolder('Depth of Field');
+        dofFolder.add(this.app.dofParams, 'enabled').name('Enable DoF');
+        dofFolder.add(this.app.dofParams, 'focus', 1.0, 100.0, 0.5).name('Focus Distance');
+        dofFolder.add(this.app.dofParams, 'aperture', 0.0, 0.005, 0.00005).name('Aperture');
+        dofFolder.add(this.app.dofParams, 'maxblur', 0.0, 0.02, 0.001).name('Max Blur');
+        dofFolder.open();
+
         // Global Current (wind) controls for coral sway
         const windFolder = this.datgui.addFolder('Current (Sway)');
         windFolder.add(this.contents.wind, 'speed', 0.1, 2.0, 0.05).name('Speed');
@@ -153,6 +161,36 @@ class MyGuiInterface  {
             warningFolder.open();
             
             lightsFolder.open();
+
+            // Shield controls
+            const shieldFolder = this.datgui.addFolder('Submarine Shield');
+            const sc = sub.shieldControls;
+            
+            shieldFolder.add(sc, 'enabled').name('Enable Shield').onChange(v => {
+                sub.setShieldEnabled(v);
+            });
+            
+            shieldFolder.addColor(sc, 'color').name('Glow Color').onChange(v => {
+                sub.updateShieldParams();
+            });
+            
+            shieldFolder.add(sc, 'c', 0.0, 1.0, 0.01).name('c (Coefficient)').onChange(v => {
+                sub.updateShieldParams();
+            });
+            
+            shieldFolder.add(sc, 'p', 0.5, 5.0, 0.1).name('p (Power)').onChange(v => {
+                sub.updateShieldParams();
+            });
+            
+            shieldFolder.add(sc, 'pulseSpeed', 0.0, 10.0, 0.1).name('Pulse Speed').onChange(v => {
+                sub.updateShieldParams();
+            });
+            
+            shieldFolder.add(sc, 'pulseIntensity', 0.0, 1.0, 0.01).name('Pulse Intensity').onChange(v => {
+                sub.updateShieldParams();
+            });
+            
+            shieldFolder.open();
         }
     }
 }
