@@ -49,6 +49,7 @@ class MyHeightmapTerrain extends THREE.Object3D {
         const segments = opts.segments ?? 64;    // subdivision
         const heightScale = opts.heightScale ?? 0.8;
         const seed = opts.seed ?? 12345;            // deterministic seed
+        const anisotropy = opts.anisotropy ?? 1;
 
         
         // Generate heightmap data
@@ -131,8 +132,7 @@ class MyHeightmapTerrain extends THREE.Object3D {
                 // tile bump map a bit more than vertex colors for fine detail
                 tex.repeat.set(6, 6);
                 tex.encoding = THREE.LinearEncoding;
-                // conservative anisotropy value; if you want, replace with renderer.capabilities.getMaxAnisotropy()
-                tex.anisotropy = 4;
+                tex.anisotropy = anisotropy;
                 material.bumpMap = tex;
                 material.bumpScale = bumpScale;
                 material.needsUpdate = true;

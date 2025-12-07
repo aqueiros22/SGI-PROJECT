@@ -81,9 +81,8 @@ class MySeaweed extends THREE.Object3D {
       side: THREE.DoubleSide
     });
 
-    // Optional texture for seaweed (use mipmaps + trilinear + anisotropy)
+    // Optional texture for seaweed (use mipmaps + trilinear)
     const texFile = params.texture || 'textures/seaweed.png';
-    const aniso = params.anisotropy !== undefined ? params.anisotropy : 4;
     try {
       const loader = new THREE.TextureLoader();
       loader.load(texFile, tex => {
@@ -91,7 +90,6 @@ class MySeaweed extends THREE.Object3D {
         tex.generateMipmaps = true;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = aniso;
         if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
         mat.map = tex;
         // if texture contains alpha, enable alphaTest to avoid sorting issues

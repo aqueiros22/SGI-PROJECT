@@ -32,6 +32,7 @@ class MyGuiInterface  {
         //  polygon mode toggle (fill/wireframe)
         const viewFolder = this.datgui.addFolder('View');
         viewFolder.add(this.contents, 'wireframe').name('wireframe').onChange(v => this.contents.setWireframe(v));
+        viewFolder.add(this.contents, 'videoBackgroundEnabled').name('Video Background').onChange(v => this.contents.setVideoBackgroundEnabled(v));
         viewFolder.open();
 
         // adds a folder to the gui interface for the camera

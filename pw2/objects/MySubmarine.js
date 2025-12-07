@@ -45,6 +45,24 @@ class MySubmarine extends THREE.Object3D {
             })
         };
 
+        // Optional hull texture (diffuse/albedo). Place your image at pw2/textures/sub_hull_diffuse.jpg
+        try {
+            const texLoader = new THREE.TextureLoader();
+            texLoader.load('textures/sub_hull.jpeg', (tex) => {
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                tex.repeat.set(2, 1); // tile along length x2, around circumference x1
+                if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+                tex.generateMipmaps = true;
+                tex.minFilter = THREE.LinearMipmapLinearFilter;
+                tex.magFilter = THREE.LinearFilter;
+                tex.anisotropy = 4;
+                this.materials.hull.map = tex;
+                this.materials.hull.needsUpdate = true;
+            });
+        } catch (e) {
+            // texture is optional; fall back to flat color if missing
+        }
+
         // Animation state
         this.propellerSpeed = propellerSpeed;
 

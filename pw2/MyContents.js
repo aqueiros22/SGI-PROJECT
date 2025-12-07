@@ -81,6 +81,9 @@ class MyContents  {
         // camera follow mode
         this.followSubmarine = true;
 
+        // Video background control
+        this.videoBackgroundEnabled = true;
+
         // HUD cache refs
         this._hud = { 
             el: null, speed: null, depth: null, heading: null,
@@ -161,6 +164,59 @@ class MyContents  {
         this.rocksGroup.add(r1, r2, r3, r4);
     }
 
+    // Set up a looping video texture as the scene background
+    setupVideoBackground(url = 'textures/ocean_bg.mp4') {
+        if (typeof document === 'undefined') return;
+        try {
+            console.log('Setting up video background from:', url);
+            const video = document.createElement('video');
+            video.src = url;
+            video.loop = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = 'auto';
+            video.crossOrigin = 'anonymous';
+            
+            video.addEventListener('loadeddata', () => {
+                console.log('Video loaded successfully, dimensions:', video.videoWidth, 'x', video.videoHeight);
+            });
+            video.addEventListener('error', (e) => {
+                console.error('Video failed to load:', e, video.error);
+            });
+            
+            video.play().catch((err) => {
+                console.warn('Autoplay blocked; click to start video.', err);
+            });
+
+            const tex = new THREE.VideoTexture(video);
+            if (THREE.SRGBColorSpace) {
+                tex.colorSpace = THREE.SRGBColorSpace;
+            } else if (THREE.sRGBEncoding) {
+                tex.encoding = THREE.sRGBEncoding;
+            }
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.generateMipmaps = false;
+
+            this.app.scene.background = tex;
+            console.log('Scene background set to video texture');
+            this.videoBackground = { video, texture: tex };
+        } catch (e) {
+            console.error('Video background setup failed:', e);
+        }
+    }
+
+    setVideoBackgroundEnabled(enabled) {
+        this.videoBackgroundEnabled = enabled;
+        if (!enabled) {
+            // Disable: set to dark color
+            this.app.scene.background = new THREE.Color(0x101010);
+        } else if (this.videoBackground && this.videoBackground.texture) {
+            // Enable: restore video texture
+            this.app.scene.background = this.videoBackground.texture;
+        }
+    }
+
     setWireframe(flag) {
         this.wireframe = flag
         this.app.scene.traverse(obj => {
@@ -178,8 +234,11 @@ class MyContents  {
 
     //  seafloor scene
     buildSeafloor() {
-        // heightmap terrain
-        const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345 });
+        let maxAniso = 1;
+        try { if (this.app.renderer.capabilities) maxAniso = this.app.renderer.capabilities.getMaxAnisotropy(); } catch(e){}
+
+        // heightmap terrain (apply renderer anisotropy to bump texture)
+        const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345, anisotropy: maxAniso });
         terrain.position.set(0, 0, 0);
         terrain.traverse(child => { if (child.isMesh) child.receiveShadow = true; });
         this.terrainGroup.add(terrain);
@@ -209,16 +268,13 @@ class MyContents  {
         this.coralsGroup.add(c1, c2, c3, c4, c5);
 
         // Seaweeds
-        let maxAniso = 4;
-        try { if (this.app.renderer.capabilities) maxAniso = this.app.renderer.capabilities.getMaxAnisotropy(); } catch(e){}
-        
-        const s1 = new MySeaweed({ iterations: 7, length: 0.4, anisotropy: maxAniso }); s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 8, length: 0.5, anisotropy: maxAniso }); s2.position.set(1.8, 1.0, -1.5);
-        const s3 = new MySeaweed({ iterations: 6, length: 0.6, anisotropy: maxAniso }); s3.position.set(-1, 1.1, -0.8);
-        const s4 = new MySeaweed({ iterations: 10, length: 0.3, anisotropy: maxAniso }); s4.position.set(3.5, 0.9, 1.2);
-        const s5 = new MySeaweed({ iterations: 13, length: 0.4, anisotropy: maxAniso }); s5.position.set(0.0, 1.3, -2.0);
-        const s6 = new MySeaweed({ iterations: 9, length: 0.5, anisotropy: maxAniso }); s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 5, length: 0.5, anisotropy: maxAniso }); s7.position.set(2.2, 1.2, 2.8);
+        const s1 = new MySeaweed({ iterations: 7, length: 0.4 }); s1.position.set(-1.0, 1.2, 1.8);
+        const s2 = new MySeaweed({ iterations: 8, length: 0.5 }); s2.position.set(1.8, 1.0, -1.5);
+        const s3 = new MySeaweed({ iterations: 6, length: 0.6 }); s3.position.set(-1, 1.1, -0.8);
+        const s4 = new MySeaweed({ iterations: 10, length: 0.3 }); s4.position.set(3.5, 0.9, 1.2);
+        const s5 = new MySeaweed({ iterations: 13, length: 0.4 }); s5.position.set(0.0, 1.3, -2.0);
+        const s6 = new MySeaweed({ iterations: 9, length: 0.5 }); s6.position.set(-3.5, 1.0, 0.5);
+        const s7 = new MySeaweed({ iterations: 5, length: 0.5 }); s7.position.set(2.2, 1.2, 2.8);
         // Enable shadows for seaweeds
         [s1, s2, s3, s4, s5, s6, s7].forEach(seaweed => {
             seaweed.traverse(child => {
@@ -433,6 +489,9 @@ class MyContents  {
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
 
+        // apply looping video background (place file at textures/ocean_bg.mp4)
+        this.setupVideoBackground()
+
         this.buildSeafloor()
 
         this.count = 0
@@ -563,7 +622,12 @@ class MyContents  {
             if (this._hud.el) this._hud.el.classList.remove('hidden');
         } else {
             this.app.scene.fog = null
-            this.app.scene.background = new THREE.Color(0x101010)
+            // Restore video background if available
+            if (this.videoBackground && this.videoBackground.texture) {
+                this.app.scene.background = this.videoBackground.texture;
+            } else {
+                this.app.scene.background = new THREE.Color(0x101010);
+            }
             this._uwCockpitLocal = null;
             this._depthRefY = null;
             if (this.app.controls) this.app.controls.enabled = true;
