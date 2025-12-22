@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { PeriscopePass } from './shaders/PeriscopePass.js';
+import { createFogPass } from './shaders/FogPass.js';
 import { PeriscopeHUD } from './shaders/PeriscopeHUD.js';
 import { MyContents } from './MyContents.js';
 import { MyGuiInterface } from './MyGuiInterface.js';
@@ -105,10 +106,16 @@ class MyApp  {
         // Create EffectComposer for FreeFly camera
         this.composer = new EffectComposer(this.renderer);
 
+
         // RenderPass renders the scene normally first
         const renderPass = new RenderPass(this.scene, this.activeCamera);
         this.composer.addPass(renderPass);
         this.renderPass = renderPass;
+
+        // Fog pass (underwater fog effect)
+        this.fogPass = createFogPass(0x3a6ea5, 0.045); // blueish fog
+        this.composer.addPass(this.fogPass);
+
 
         // BokehPass for Depth of Field effect
         this.bokehPass = new BokehPass(this.scene, this.activeCamera, {
@@ -128,10 +135,15 @@ class MyApp  {
     initPeriscopePostProcessing() {
         this.periscopeComposer = new EffectComposer(this.renderer);
 
+
         // RenderPass for periscope
         const periscopeRenderPass = new RenderPass(this.scene, this.cameras['Submarine']);
         this.periscopeComposer.addPass(periscopeRenderPass);
         this.periscopeRenderPass = periscopeRenderPass;
+
+        // Fog pass for periscope view
+        this.periscopeFogPass = createFogPass(0x3a6ea5, 0.045);
+        this.periscopeComposer.addPass(this.periscopeFogPass);
 
         // Bokeh pass for periscope DoF
         this.periscopeBokehPass = new BokehPass(this.scene, this.cameras['Submarine'], {
