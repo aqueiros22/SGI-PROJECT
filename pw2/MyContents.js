@@ -429,8 +429,8 @@ class MyContents  {
         // add boat wreck
         const boat = new MyBoat();
         boat.scale.set(2, 2, 2);
-        boat.rotation.y = Math.PI / 3;
-        boat.position.set(10, 2, -8); 
+        boat.rotation.y = -Math.PI/4;
+        boat.position.set(10, 1, -4); 
         this.app.scene.add(boat);
         this.boat = boat;
 
