@@ -88,7 +88,7 @@ class MyGuiInterface  {
             this.contents.flockCenter = { x: 0.5, y: 3.0, z: 0 };
         }
         if (this.contents.flockParams === undefined) {
-            this.contents.flockParams = { spread: 2.2, avoidRadius: 4.0, panicFactor: 5.0 };
+            this.contents.flockParams = { spread: 2.2, avoidRadius: 10, panicFactor: 10.0 };
         }
 
         flockFolder.add(this.contents.flockParams, 'spread', 0.5, 8.0, 0.1).name('spread').onChange(v => {
@@ -102,13 +102,13 @@ class MyGuiInterface  {
             }
         });
         // avoidance controls: radius, repulsion strength, panic impulse
-        flockFolder.add(this.contents.flockParams, 'avoidRadius', 0.0, 10.0, 0.1).name('avoid radius').onChange(v => {
+        flockFolder.add(this.contents.flockParams, 'avoidRadius', 0.0, 20.0, 1).name('avoid radius').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.avoidRadius = v;
             }
         });
         // Combined panic factor: controls repulsion strength and immediacy
-        flockFolder.add(this.contents.flockParams, 'panicFactor', 0.0, 10.0, 0.1).name('panic factor').onChange(v => {
+        flockFolder.add(this.contents.flockParams, 'panicFactor', 0.0, 20.0, 1).name('panic factor').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.panicFactor = v;
             }
