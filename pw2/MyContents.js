@@ -94,6 +94,12 @@ class MyContents  {
         // Marine snow control (GUI toggle)
         this.marineSnowEnabled = true;
 
+        // Bubble LOD state (label only)
+        this.bubbleLODEnabled = true;
+        this.bubbleLODLabel = 'OFF';
+
+        this._tmpVec3 = new THREE.Vector3();
+
         // HUD cache refs
         this._hud = { 
             el: null, speed: null, depth: null, heading: null,
@@ -735,6 +741,8 @@ class MyContents  {
 
         const ang = THREE.MathUtils.degToRad(this.wind.angleDeg);
         const windX = Math.cos(ang), windY = Math.sin(ang);
+        const activeCam = this.app && this.app.activeCamera;
+        let bubbleLodActive = false;
 
         // Update Corals & Seaweeds
         if (this.coralsGroup) {
@@ -747,7 +755,6 @@ class MyContents  {
                     o._swayUniforms.uWindDir.value.set(windX, windY);
                 }
             });
-            const activeCam = this.app && this.app.activeCamera;
             this.coralsGroup.children.forEach(child => { if (child && child.lod && typeof child.lod.update === 'function') child.lod.update(activeCam); });
         }
         if (this.seaweedsGroup) {
@@ -760,16 +767,31 @@ class MyContents  {
                     o._swayUniforms.uWindDir.value.set(windX, windY);
                 }
             });
-            const activeCam = this.app && this.app.activeCamera;
             this.seaweedsGroup.children.forEach(child => { if (child && child.lod && typeof child.lod.update === 'function') child.lod.update(activeCam); });
         }
 
         if (this.bubblesGroup) {
-            this.bubblesGroup.traverse(o => { if (typeof o.update === 'function') o.update(deltaTime); });
+            const tmp = this._tmpVec3 || (this._tmpVec3 = new THREE.Vector3());
+            const near = 8;
+            const far = 18;
+            const minFrac = 0.0;
+            for (const emitter of this.bubblesGroup.children) {
+                if (!emitter) continue;
+                let frac = 1;
+                if (activeCam && this.bubbleLODEnabled && typeof emitter.getWorldPosition === 'function') {
+                    emitter.getWorldPosition(tmp);
+                    const dist = activeCam.position.distanceTo(tmp);
+                    const tLod = THREE.MathUtils.clamp((dist - near) / Math.max(0.0001, far - near), 0, 1);
+                    frac = THREE.MathUtils.lerp(1, minFrac, tLod);
+                    if (frac < 0.999) bubbleLodActive = true;
+                }
+                if (typeof emitter.setActiveFraction === 'function') emitter.setActiveFraction(frac);
+                if (typeof emitter.update === 'function') emitter.update(deltaTime);
+            }
         }
+        this.bubbleLODLabel = (this.bubbleLODEnabled && bubbleLodActive) ? 'ON' : 'OFF';
 
         // Update Flock
-        const activeCam = this.app && this.app.activeCamera;
         if (this.flock && typeof this.flock.setCamera === 'function') {
             this.flock.setCamera(activeCam);
         }

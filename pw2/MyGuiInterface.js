@@ -37,6 +37,7 @@ class MyGuiInterface  {
         viewFolder.add(this.contents, 'marineSnowEnabled').name('Marine Snow').onChange(v => {
             if (this.contents.marineSnow) this.contents.marineSnow.visible = v;
         });
+        viewFolder.add(this.contents, 'bubbleLODLabel').name('Bubble LOD').listen();
         viewFolder.open();
 
         // adds a folder to the gui interface for the camera

@@ -97,13 +97,17 @@ class MyBubbleGroup extends THREE.Object3D {
     this._spawnAccum = 0;
     this._maxCount = count;
     this._lifeRange = lifeRange;
+    this._activeCount = this._bubbles.length;
   }
 
   update(dt = 0) {
     if (!dt) return;
+    const activeCount = Math.min(this._activeCount ?? this._bubbles.length, this._bubbles.length);
     const riseH = this._riseHeight;
     const lifeR = this._lifeRange;
-    for (const b of this._bubbles) {
+    for (let i = 0; i < activeCount; i++) {
+      const b = this._bubbles[i];
+      if (!b) continue;
       const st = b.userData || (b.userData = { age: 0, life: 2, speed: this._ascendSpeed, drift: new THREE.Vector3(), baseY: b.position.y, baseOpacity: 1 });
       st.age += dt;
       // vertical motion
@@ -135,22 +139,23 @@ class MyBubbleGroup extends THREE.Object3D {
     }
 
     // continuous emission: spawn new bubbles at the configured rate by resetting the oldest
-    if (this._spawnRate > 0 && this._bubbles.length > 0) {
+    if (this._spawnRate > 0 && activeCount > 0) {
       this._spawnAccum += dt;
       const interval = 1 / this._spawnRate;
       while (this._spawnAccum >= interval) {
         this._spawnAccum -= interval;
-        this._spawnOne();
+        this._spawnOne(activeCount);
       }
     }
   }
 
   // reset one bubble (choose the one with largest age so emission looks natural)
-  _spawnOne() {
+  _spawnOne(activeCount = this._bubbles.length) {
     if (!this._bubbles || this._bubbles.length === 0) return;
+    const limit = Math.min(activeCount, this._bubbles.length);
     let idx = 0;
     let maxAge = -Infinity;
-    for (let i = 0; i < this._bubbles.length; i++) {
+    for (let i = 0; i < limit; i++) {
       const st = this._bubbles[i].userData;
       if (st && st.age > maxAge) { maxAge = st.age; idx = i; }
     }
@@ -166,6 +171,23 @@ class MyBubbleGroup extends THREE.Object3D {
     st.drift.set((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.5) * 0.08);
     b.traverse(o => { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = st.baseOpacity; });
     b.scale.setScalar(1);
+  }
+
+  setActiveFraction(fraction) {
+    const clamped = Math.max(0, Math.min(1, fraction));
+    const target = Math.max(0, Math.round((this._maxCount || this._bubbles.length) * clamped));
+    if (target === this._activeCount) return;
+    this._activeCount = target;
+    this._applyActiveCount();
+  }
+
+  _applyActiveCount() {
+    const limit = Math.min(this._activeCount ?? this._bubbles.length, this._bubbles.length);
+    for (let i = 0; i < this._bubbles.length; i++) {
+      const b = this._bubbles[i];
+      if (!b) continue;
+      b.visible = i < limit;
+    }
   }
 
   setPos(x, y, z) { this.position.set(x, y, z); return this; }
