@@ -3,6 +3,8 @@ import { MyAxis } from './MyAxis.js';
 
 
 import { MyFish } from './objects/MyFish.js';
+import { MyBoat } from './objects/MyBoat.js';
+import { MyStatue } from './objects/MyStatue.js';
 import { MyFlock } from './objects/MyFlock.js';
 import { MyHeightmapTerrain } from './objects/MyHeightmapTerrain.js';
 import { MyRock } from './objects/MyRock.js';
@@ -423,6 +425,21 @@ class MyContents  {
         shark.position.set(-10, 3, 20);
         this.app.scene.add(shark);
         this.shark = shark;
+
+        // add boat wreck
+        const boat = new MyBoat();
+        boat.scale.set(2, 2, 2);
+        boat.rotation.y = Math.PI / 3;
+        boat.position.set(10, 2, -8); 
+        this.app.scene.add(boat);
+        this.boat = boat;
+
+        // add underwater statue
+        const statue = new MyStatue();
+        statue.scale.set(0.007, 0.007, 0.007);
+        statue.position.set(-8, 1.5, 5);
+        this.app.scene.add(statue);
+        this.statue = statue;
         
 
         // Make flock panic-avoid both submarine and shark
