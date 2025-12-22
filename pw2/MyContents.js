@@ -108,7 +108,7 @@ class MyContents  {
         this.useBVH = false; // Controlled by GUI
         this.showBVHHelper = false; // Controlled by GUI
         this.bvhHelper = null;
-        this.submarineHelpers = []; // Helpers for submarine parts
+        this.submarineHelpers = []; 
         this.colliderMesh = null; // The merged mesh for flock collision
 
         this.raycaster = new THREE.Raycaster();
@@ -134,7 +134,7 @@ class MyContents  {
         });
     }
 
-    // Recreate rocks according to current this.rockParams
+  
     rebuildRocks() {
         while (this.rocksGroup.children.length) {
             this.rocksGroup.remove(this.rocksGroup.children[0]);
@@ -238,7 +238,7 @@ class MyContents  {
         try { if (this.app.renderer.capabilities) maxAniso = this.app.renderer.capabilities.getMaxAnisotropy(); } catch(e){}
 
         // heightmap terrain (apply renderer anisotropy to bump texture)
-        const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345, anisotropy: maxAniso });
+        const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345, anisotropy: maxAniso});
         terrain.position.set(0, 0, 0);
         terrain.traverse(child => { if (child.isMesh) child.receiveShadow = true; });
         this.terrainGroup.add(terrain);
@@ -345,7 +345,7 @@ class MyContents  {
         // --- FLOCK SETUP ---
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
         
-        // Path generator function (kept from your code)
+        // Path generator function
         function generatePath(center, radius, points = 8, duration = 8, height = 0.6) {
             const keyframes = [];
             const rippleFreq = 3;
@@ -376,7 +376,6 @@ class MyContents  {
         }
 
         // Also generate the "Old School" soft obstacles list for Brute Force mode fallback
-        // (Using the bounding sphere logic you had previously)
         const softObstacles = [];
         const computeSphere = (obj) => {
             const box = new THREE.Box3();
@@ -447,11 +446,11 @@ class MyContents  {
         // === UNDERWATER LIGHTING SETUP ===
         
         // Main directional light simulating sun rays penetrating water (subtle blueish tone)
-        const sunLight = new THREE.DirectionalLight(0x9dc5e0, 1.5);
+        const sunLight = new THREE.DirectionalLight(0x9dc5e0, 3.5); // Increased intensity
         sunLight.position.set(10, 30, 15);
         sunLight.castShadow = true;
-        sunLight.shadow.mapSize.width = 1028;
-        sunLight.shadow.mapSize.height = 1028;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
         sunLight.shadow.camera.near = 0.5;
         sunLight.shadow.camera.far = 100;
         sunLight.shadow.camera.left = -50;
@@ -463,16 +462,16 @@ class MyContents  {
         this.sunLight = sunLight;
 
         // Ambient light for underwater ambience (neutral with slight blue hint)
-        const ambientLight = new THREE.AmbientLight(0x557799, 0.55);
+        const ambientLight = new THREE.AmbientLight(0x557799, 1.2); // Increased intensity
         this.app.scene.add(ambientLight);
 
         // Faint point light from above to add depth
-        const topLight = new THREE.PointLight(0x99bbdd, 65, 50);
+        const topLight = new THREE.PointLight(0x99bbdd, 120, 80); // Increased intensity and range
         topLight.position.set(0, 25, 0);
         this.app.scene.add(topLight);
 
         // Optional hemisphere light for sky/ground color variation
-        const hemiLight = new THREE.HemisphereLight(0x88b4d4, 0x445566, 0.35);
+        const hemiLight = new THREE.HemisphereLight(0x88b4d4, 0x445566, 0.8); // Increased intensity
         hemiLight.position.set(0, 20, 0);
         this.app.scene.add(hemiLight);
 

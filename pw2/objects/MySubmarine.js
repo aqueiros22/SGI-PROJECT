@@ -85,7 +85,7 @@ class MySubmarine extends THREE.Object3D {
             frontLightOn: true,
             frontLightColor: '#ffdd88', // Will be set correctly after spotlight creation
             frontLightIntensity: 200,
-            frontLightDecay: 3.5,
+            frontLightDecay: 2,
             warningLightOn: true,
             warningFlashSpeed: 2.0 // flashes per second
         };
@@ -345,13 +345,13 @@ class MySubmarine extends THREE.Object3D {
         spotLight.position.set(hullLength / 2 + 0.5 * scale, 0, 0); // Front of submarine
         spotLight.angle = Math.PI / 6; // 30 degree cone
         spotLight.penumbra = 0.4; // Softer edges in water
-        spotLight.decay = 3; // Much stronger decay for underwater
+        spotLight.decay = 2; // Much stronger decay for underwater
         spotLight.distance = 25; // Shorter range due to water absorption
         
         // Initialize light controls with actual light values
         this.lightControls.frontLightColor = '#' + spotLightColor.toString(16).padStart(6, '0');
         this.lightControls.frontLightIntensity = 200;
-        this.lightControls.frontLightDecay = 3;
+        this.lightControls.frontLightDecay = 2;
         
         // Enable shadows
         spotLight.castShadow = true;
