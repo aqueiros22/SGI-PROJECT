@@ -50,11 +50,12 @@ class MyMarineSnow extends THREE.Group {
             size: this.size,
             sizeAttenuation: true,
             transparent: true,
-            opacity: 0.75,
+            opacity: 0.95,
             depthWrite: false,
             depthTest: true,
-            fog: true,
-            blending: THREE.NormalBlending
+            fog: false,
+            blending: THREE.NormalBlending,
+            toneMapped: false
         });
 
         this.points = new THREE.Points(geometry, material);
