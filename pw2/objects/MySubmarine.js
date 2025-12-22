@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShieldMesh, updateShield } from '../shaders/Shield.js';
+import { MyBubbleGroup } from './MyBubbleGroup.js';
 
 /**
  * MySubmarine - Simple submarine with glass cockpit dome
@@ -281,6 +282,26 @@ class MySubmarine extends THREE.Object3D {
         this.add(propellerGroup);
         this.mainPropeller = propellerGroup;
 
+        // Emissor de bolhas do motor (logo atr e1s da h f7lice)
+        const engineBubbles = new MyBubbleGroup({
+            // mais bolhas no emissor do motor
+            count: 32,
+            radiusRange: [0.02 * scale, 0.05 * scale],
+            spread: { x: 0.25 * scale, y: 0.7 * scale, z: 0.25 * scale },
+            minSeparation: 0.03 * scale,
+            ascendSpeed: 3.0 * scale,
+            brightness: 0.8,
+            opacity: 0.6,
+
+        });
+        engineBubbles.position.set(
+            propellerGroup.position.x - 0.25 * scale,
+            0,
+            0
+        );
+        this.engineBubbles = engineBubbles;
+        this.add(engineBubbles);
+
      
         // Hull accent bands
         const bandGeometry = new THREE.TorusGeometry(hullRadius + 0.02 * scale, 0.05 * scale, 8, 16);
@@ -424,6 +445,18 @@ class MySubmarine extends THREE.Object3D {
 
         if (this.mainPropeller) {
             this.mainPropeller.rotation.z += this.propellerSpeed * deltaTime;
+        }
+
+       
+        if (this.engineBubbles) {
+            const speedMag = Math.abs(this.forwardSpeed);
+            const maxSpeed = Math.max(0.0001, this.maxForwardSpeed || 5.0);
+            const kLin = THREE.MathUtils.clamp(speedMag / maxSpeed, 0, 1);
+            const k = kLin * kLin;
+            const baseRate = 5.0; 
+            const maxRate = 90.0;
+            this.engineBubbles.setSpawnRate(baseRate + (maxRate - baseRate) * k);
+            this.engineBubbles.update(deltaTime);
         }
 
         // Rotate side thrusters (slower)
