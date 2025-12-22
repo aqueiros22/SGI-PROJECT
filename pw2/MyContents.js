@@ -12,6 +12,8 @@ import { MySeaweed } from './objects/MySeaweed.js';
 import { MyBubbleGroup } from './objects/MyBubbleGroup.js';
 import { MySubmarine } from './objects/MySubmarine.js';
 import { MyShark } from './objects/MyShark.js';
+import { MyMarineSnow } from './objects/MyMarineSnow.js';
+import { MySandPuff } from './objects/MySandPuff.js';
 
 
 // --- BVH IMPORTS & SETUP ---
@@ -84,6 +86,12 @@ class MyContents  {
         // Video background control
         this.videoBackgroundEnabled = true;
 
+        // Sand puffs control (GUI toggle)
+        this.sandPuffsEnabled = true;
+
+        // Marine snow control (GUI toggle)
+        this.marineSnowEnabled = true;
+
         // HUD cache refs
         this._hud = { 
             el: null, speed: null, depth: null, heading: null,
@@ -115,6 +123,10 @@ class MyContents  {
         this.mouse = new THREE.Vector2();
         this.lastPickedObj = null;
         this.lastPickedColorHex = null;
+
+        this.sandPuffs = []; // Active sand puff particle systems
+
+        this.marineSnow = null; // Continuous falling particles
     }
 
     // Apply current fish noise params to all fish materials in the scene
@@ -493,6 +505,23 @@ class MyContents  {
 
         this.buildSeafloor()
 
+        // Marine snow across the scene
+        this.marineSnow = new MyMarineSnow({
+            count: 1500,
+            areaX: 70,
+            areaZ: 70,
+            topY: 15,
+            bottomY: 0.8,
+            minFall: 0.015,
+            maxFall: 0.08,
+            meanderAmp: 0.05,
+            meanderFreq: 0.25,
+            wind: new THREE.Vector2(0.006, 0.0),
+            size: 0.022
+        });
+        this.app.scene.add(this.marineSnow);
+        if (this.marineSnow) this.marineSnow.visible = !!this.marineSnowEnabled;
+
         this.count = 0
         this.setWireframe(this.wireframe)
 
@@ -513,17 +542,26 @@ class MyContents  {
         if (!this.app.activeCamera) return;
 
         this.raycaster.setFromCamera(this.mouse, this.app.activeCamera);
-        // Avoid layer filtering issues
         try { this.raycaster.layers.mask = 0xffffffff; } catch(e) {}
-
         this.raycaster.firstHitOnly = this.useBVH;
 
-   
-        const targets = [this.rocksGroup, this.coralsGroup, this.seaweedsGroup, this.submarine, this.shark].filter(t => t != null);
-       
+        // First check if we hit the terrain for sand puff effect
+        let terrainHit = null;
+        if (this.terrain) {
+            const terrainIntersects = this.raycaster.intersectObject(this.terrain, true);
+            if (terrainIntersects.length > 0 && this.sandPuffsEnabled) {
+                terrainHit = terrainIntersects[0];
+                // Spawn sand puff at click location
+                const puff = new MySandPuff(terrainHit.point);
+                this.app.scene.add(puff);
+                this.sandPuffs.push(puff);
+                console.log('Sand puff spawned at', terrainHit.point);
+            }
+        }
 
+        // Then check other objects for selection
+        const targets = [this.rocksGroup, this.coralsGroup, this.seaweedsGroup, this.submarine, this.shark].filter(t => t != null);
         const intersects = this.raycaster.intersectObjects(targets, true);
-        
 
         if (intersects.length > 0) {
             const hit = intersects[0];
@@ -812,6 +850,22 @@ class MyContents  {
         if (this.shark && typeof this.shark.update === 'function') {
             this.shark.update(t, activeCam);
         }
+
+        // Update sand puffs (independent of shark)
+        for (let i = this.sandPuffs.length - 1; i >= 0; i--) {
+            const puff = this.sandPuffs[i];
+            puff.update(deltaTime);
+
+            // Remove dead puffs
+            if (puff.isDead) {
+                this.app.scene.remove(puff);
+                puff.dispose();
+                this.sandPuffs.splice(i, 1);
+            }
+        }
+
+        // Update marine snow
+        if (this.marineSnow && this.marineSnowEnabled) this.marineSnow.update(deltaTime);
         
     }
 }
