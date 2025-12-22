@@ -190,6 +190,11 @@ class MyBubbleGroup extends THREE.Object3D {
     }
   }
 
+  setSpawnRate(rate) {
+    this._spawnRate = Math.max(0, rate);
+    return this;
+  }
+
   setPos(x, y, z) { this.position.set(x, y, z); return this; }
 }
 
