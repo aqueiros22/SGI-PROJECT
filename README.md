@@ -21,7 +21,7 @@
 
 ### [PW2 - ...](pw2)
 
-barco - https://sketchfab.com/3d-models/wreck-01-0eb7780a5e66409c891ac370c3eb56fb
+barco - https://www.meshy.ai/3d-models/Shipwrecked-Splendor-v2-01980933-7ecb-7afd-aad5-2635a0077d1f
 
 
 estatua - https://sketchfab.com/3d-models/underwater-statue-38a9a123c4b04ab0be4952528760bdfc
