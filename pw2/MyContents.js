@@ -109,7 +109,7 @@ class MyContents  {
         
         // flock animation and UI-tweakable params (used by GUI)
         this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
-        this.flockParams = { spread: 2.2, avoidRadius: 2.2, panicFactor: 3.0 };
+        this.flockParams = { spread: 2.2, avoidRadius: 10, panicFactor: 10.0 };
         this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
         
         // Fish noise parameters
@@ -380,8 +380,8 @@ class MyContents  {
         // Create Flock
         this.flock = new MyFlock({ count: 50, center: new THREE.Vector3(0.5, 3.0, 0), spread: 2.2 });
         this.flock.avoidTarget = submarine;
-        this.flock.avoidRadius = 2.2;
-        this.flock.panicFactor = 3.0;
+        this.flock.avoidRadius = 10;
+        this.flock.panicFactor = 10.0;
         this.flock.terrain = this.terrain; // Assign terrain reference for floor collision
 
         // Assign the BVH Collider to the flock
@@ -458,8 +458,8 @@ class MyContents  {
         if (this.flock) {
             // Only use avoidTargets (same panic for both)
             this.flock.avoidTargets = [submarine, shark];
-            this.flock.avoidRadius = 4.0;
-            this.flock.panicFactor = 5.0;
+            this.flock.avoidRadius = 10;
+            this.flock.panicFactor = 10;
         }
     }
 
