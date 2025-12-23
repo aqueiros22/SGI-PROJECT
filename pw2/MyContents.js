@@ -29,11 +29,10 @@ import {
 
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
-// 2. Aplicar o patch ao BufferGeometry do Three.js
+
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 
-// 3. Aplicar o patch ao Mesh para Raycasting acelerado
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 /**
@@ -113,7 +112,7 @@ class MyContents  {
         this._rollVis = 0;        
         this._prevHeading = null;
         
-        // flock animation and UI-tweakable params (used by GUI)
+        // flock params
         this.flockCenter = { x: 0.0, y: 5.0, z: 0.0 };
         this.flockParams = { spread: 2.2, avoidRadius: 10, panicFactor: 10.0 };
         this.flockAnim = { enabled: false, radius: 2.5, speed: 0.25, vAmp: 0.6 };
@@ -132,11 +131,10 @@ class MyContents  {
         this.lastPickedObj = null;
         this.lastPickedColorHex = null;
 
-        this.sandPuffs = []; // Active sand puff particle systems
+        this.sandPuffs = [];
 
-        this.marineSnow = null; // Continuous falling particles
+        this.marineSnow = null;
 
-        // Sky dome de vídeo (esfera invertida)
         this.videoSkySphere = null;
     }
 
@@ -192,7 +190,7 @@ class MyContents  {
         this.rocksGroup.add(r1, r2, r3, r4, r5, r6, r7, r8, r9);
     }
 
-    // Set up a looping video texture as the scene background
+    // Looping video texture as the scene background
     setupVideoBackground(url = 'textures/ocean_bg.mp4') {
         if (typeof document === 'undefined') return;
         try {
@@ -229,18 +227,12 @@ class MyContents  {
             tex.magFilter = THREE.LinearFilter;
             tex.generateMipmaps = false;
 
-      
-
-            // Guardar referência à textura de vídeo
             this.videoBackground = { video, texture: tex };
-
-            // Criar uma esfera grande invertida (sky dome) com o vídeo
             const radius = 20;
             const skyGeo = new THREE.SphereGeometry(radius, 64, 64);
             const skyMat = new THREE.MeshBasicMaterial({
                 map: tex,
                 side: THREE.BackSide,
-                // não sofre com fog nem tone mapping, fica mais "vivo"
                 fog: false,
                 toneMapped: false
             });
@@ -287,7 +279,7 @@ class MyContents  {
         let maxAniso = 1;
         try { if (this.app.renderer.capabilities) maxAniso = this.app.renderer.capabilities.getMaxAnisotropy(); } catch(e){}
 
-        // heightmap terrain (apply renderer anisotropy to bump texture)
+        // heightmap terrain
         const terrain = new MyHeightmapTerrain({ width: 50, depth: 50, segments: 100, heightScale: 3, seed: 12345, anisotropy: maxAniso});
         terrain.position.set(0, 0, 0);
         terrain.traverse(child => { if (child.isMesh) child.receiveShadow = true; });
@@ -310,7 +302,7 @@ class MyContents  {
         const c7 = new MyCoral({ iterations: 6, length: 0.18, angle: Math.PI/8 }); c7.position.set(6, 0.8, 9);
         const c8 = new MyCoral({ iterations: 6, length: 0.24, angle: Math.PI/8 }); c8.position.set(5, 0.8, -5);
 
-        // Enable shadows for corals
+        // Shadows for corals
         [c1, c2, c3, c4, c5, c6, c7, c8].forEach(coral => {
             coral.traverse(child => {
                 if (child.isMesh) {
@@ -332,7 +324,7 @@ class MyContents  {
         const s8 = new MySeaweed({ iterations: 7, length: 0.4 }); s8.position.set(-5, 1.1, 5.0);
         const s9 = new MySeaweed({ iterations: 8, length: 0.6 }); s9.position.set(5, 0.9, 7);
         const s10 = new MySeaweed({ iterations: 6, length: 0.5 }); s10.position.set(-4.0, 1.0, 2.0);
-        // Enable shadows for seaweeds
+        // Shadows for seaweeds
         [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10].forEach(seaweed => {
             seaweed.traverse(child => {
                 if (child.isMesh) {
@@ -350,7 +342,6 @@ class MyContents  {
         const b4 = new MyBubbleGroup({ count: 15, radiusRange: [0.02, 0.06], spread: { x: 0.1, y: 0.3, z: 0.1 }, minSeparation: 0.05, brightness: 0.5, opacity: 0.4 }); b4.position.set(-2, 1.5, -3.0);
         this.bubblesGroup.add(b1, b2, b3, b4);
 
-        // We collect geometries to merge into one big collider for the flock
         const geometriesToMerge = [];
 
         // Helper to process groups
@@ -365,7 +356,7 @@ class MyContents  {
             });
         };
 
-        // Update matrices first to ensure world transforms are correct
+        // Update matrices
         this.rocksGroup.updateMatrixWorld(true);
         this.coralsGroup.updateMatrixWorld(true);
         this.seaweedsGroup.updateMatrixWorld(true);
@@ -374,7 +365,6 @@ class MyContents  {
         processGroup(this.coralsGroup);
         processGroup(this.seaweedsGroup);
 
-        // Create the Static World Collider Mesh
         if (geometriesToMerge.length > 0) {
             const mergedGeo = BufferGeometryUtils.mergeGeometries(geometriesToMerge);
             mergedGeo.computeBoundsTree(); // Computed ONCE for the whole static scene
@@ -387,7 +377,7 @@ class MyContents  {
         // Submarine setup
         const submarine = new MySubmarine();
         submarine.position.set(0, 5, 10);
-        submarine.terrain = this.terrain; // Assign terrain reference for floor collision
+        submarine.terrain = this.terrain;
         // Enable shadows and BVH for submarine
         submarine.traverse(c => {
             if(c.isMesh) {
@@ -399,7 +389,6 @@ class MyContents  {
         this.app.scene.add(submarine);
         this.submarine = submarine;
 
-        // --- FLOCK SETUP ---
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
         
         // Path generator function
@@ -447,7 +436,7 @@ class MyContents  {
             this.flock.worldColliderMesh = this.colliderMesh;
         }
 
-        // Also generate the "Old School" soft obstacles list for Brute Force mode fallback
+        // Also generate the soft obstacles list for Brute Force mode fallback
         const softObstacles = [];
         const computeSphere = (obj) => {
             const box = new THREE.Box3();
@@ -576,12 +565,12 @@ class MyContents  {
         this.app.scene.add(this.bubblesGroup)
         this.app.scene.add(this.fishGroup)
 
-        // apply looping video background (place file at textures/ocean_bg.mp4)
+        // apply looping video background
         this.setupVideoBackground()
 
         this.buildSeafloor()
 
-        // Marine snow across the scene
+        // Marine snow 
         this.marineSnow = new MyMarineSnow({
             count: 2200,
             areaX: 70,
@@ -593,7 +582,6 @@ class MyContents  {
             meanderAmp: 0.05,
             meanderFreq: 0.25,
             wind: new THREE.Vector2(0.006, 0.0),
-            // flocos ligeiramente maiores para se verem melhor
             size: 0.042
         });
         this.app.scene.add(this.marineSnow);
@@ -610,7 +598,7 @@ class MyContents  {
     }
 
     onPointerMove(event) {
-        // Calculate mouse position in normalized device coordinates (-1 to +1)
+        // Calculate mouse position
         this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
         this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
     }
@@ -622,13 +610,12 @@ class MyContents  {
         try { this.raycaster.layers.mask = 0xffffffff; } catch(e) {}
         this.raycaster.firstHitOnly = this.useBVH;
 
-        // First check if we hit the terrain for sand puff effect
+        // Sand puff on clicked terrain
         let terrainHit = null;
         if (this.terrain) {
             const terrainIntersects = this.raycaster.intersectObject(this.terrain, true);
             if (terrainIntersects.length > 0 && this.sandPuffsEnabled) {
                 terrainHit = terrainIntersects[0];
-                // Spawn sand puff at click location
                 const puff = new MySandPuff(terrainHit.point);
                 this.app.scene.add(puff);
                 this.sandPuffs.push(puff);
@@ -636,7 +623,7 @@ class MyContents  {
             }
         }
 
-        // Then check other objects for selection
+        // Check other objects for selection
         const targets = [this.rocksGroup, this.coralsGroup, this.seaweedsGroup, this.submarine, this.shark].filter(t => t != null);
         const intersects = this.raycaster.intersectObjects(targets, true);
 
@@ -644,21 +631,19 @@ class MyContents  {
             const hit = intersects[0];
             let obj = hit.object;
 
-            // Always deselect previous object first
             if (this.lastPickedObj) {
                 if (this.lastPickedObj.material && this.lastPickedObj.material.emissive && this.lastPickedColorHex !== null) {
                     this.lastPickedObj.material.emissive.setHex(this.lastPickedColorHex);
                 }
             }
 
-            // Select new object (only if it's different from the previous)
+            // Select new object 
             if (obj.material && obj.material.emissive && obj !== this.lastPickedObj) {
                 this.lastPickedColorHex = obj.material.emissive.getHex();
                 obj.material.emissive.setHex(0xff0000); // Red highlight
                 this.lastPickedObj = obj;
                 console.log("Selected:", obj.name || obj.type, "at", hit.point);
             } else if (obj === this.lastPickedObj) {
-                // Clicking the same object again deselects it
                 this.lastPickedObj = null;
                 this.lastPickedColorHex = null;
             } else {
@@ -690,7 +675,6 @@ class MyContents  {
         
         // Add if enabled
         if (this.showBVHHelper) {
-            // Add collider helper
             if (this.colliderMesh) {
                 this.bvhHelper = new MeshBVHHelper(this.colliderMesh, 10); // Depth 10
                 this.bvhHelper.color.set(0x00ff00);
@@ -709,7 +693,7 @@ class MyContents  {
                 });
             }
 
-            // Add shark helpers (red as well)
+            // Add shark helpers
             if (this.shark) {
                 this.shark.traverse(child => {
                     if (child.isMesh && child.geometry && child.geometry.boundsTree) {
@@ -736,7 +720,6 @@ class MyContents  {
             if (this._hud.el) this._hud.el.classList.remove('hidden');
         } else {
             this.app.scene.fog = null
-            // Background simples (cor escura); vídeo só na esfera
             this.app.scene.background = new THREE.Color(0x101010);
             this._uwCockpitLocal = null;
             this._depthRefY = null;
@@ -848,7 +831,6 @@ class MyContents  {
         if (this.fishGroup && this.fishGroup.children) {
             this.fishGroup.children.forEach(child => {
                 if (!child) return;
-                // If the child is our MyFlock, we set the BVH state here too (redundancy check)
                 if (child.isGroup && child.boids) {
                     child.useBVH = this.useBVH; 
                 }
@@ -940,7 +922,7 @@ class MyContents  {
             this.shark.update(t, activeCam);
         }
 
-        // Update sand puffs (independent of shark)
+        // Update sand puffs
         for (let i = this.sandPuffs.length - 1; i >= 0; i--) {
             const puff = this.sandPuffs[i];
             puff.update(deltaTime);
