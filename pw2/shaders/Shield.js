@@ -99,51 +99,35 @@ function createCapsuleGeometry(radius, length, capSegments = 16, radialSegments 
 
 export function createShieldMesh(targetObject, options = {}) {
     const {
-        padding = 0.4,      // Extra space around the object
+        padding = 500,    
         color = 0x00ffff,
         segments = 32
     } = options;
 
-    // Compute bounding box and center ignoring bubbles
-    const box = new THREE.Box3();
-    const tempBox = new THREE.Box3();
-    const tempMatrix = new THREE.Matrix4();
-    targetObject.updateMatrixWorld(true);
-    const inverseWorld = new THREE.Matrix4().copy(targetObject.matrixWorld).invert();
-    let first = true;
-    targetObject.traverse((child) => {
-        if (child.type === 'MyBubbleGroup' || (child.constructor && child.constructor.name === 'MyBubbleGroup')) {
-            return;
-        }
-        if (child.isMesh && child.geometry) {
-            const geom = child.geometry;
-            if (!geom.boundingBox) {
-                geom.computeBoundingBox();
-            }
-            tempBox.copy(geom.boundingBox);
-            tempMatrix.multiplyMatrices(inverseWorld, child.matrixWorld);
-            tempBox.applyMatrix4(tempMatrix);
-            if (first) {
-                box.copy(tempBox);
-                first = false;
-            } else {
-                box.union(tempBox);
-            }
-        }
-    });
+    // Usar computeLocalBoundingBox para ignorar bubbles corretamente
+    const box = computeLocalBoundingBox(targetObject);
     const size = new THREE.Vector3();
     box.getSize(size);
     const center = new THREE.Vector3();
     box.getCenter(center);
+    
+    // Debug: mostrar valores calculados
+    console.log('Shield Debug:', {
+        size: { x: size.x.toFixed(2), y: size.y.toFixed(2), z: size.z.toFixed(2) },
+        center: { x: center.x.toFixed(2), y: center.y.toFixed(2), z: center.z.toFixed(2) }
+    });
 
-    // Determine capsule dimensions based on bounding box
-    // The submarine is elongated along X axis
-    const lengthX = size.x;
-    const radius = Math.max(size.y, size.z) / 2 + padding;
-    // Garante que o raio não é maior que metade do comprimento útil
-    const maxRadius = Math.max(0.05, (lengthX - padding * 2) * 0.5);
-    const finalRadius = Math.min(radius, maxRadius);
-    const capsuleLength = Math.max(0.001, lengthX - finalRadius * 2);
+    // Forçar cápsula alongada (cilindro com tampas arredondadas)
+    // O submarino está alongado no eixo X
+    const lengthX = size.x + padding * 2;  // Comprimento total com padding
+    const radius = Math.max(size.y, size.z) / 2 + padding;  // Raio da secção circular
+    
+    // Para garantir formato cilíndrico alongado:
+    // - O raio deve ser menor que metade do comprimento
+    // - Forçar um comprimento mínimo para evitar formato esférico
+    const maxRadius = Math.min(radius, lengthX * 0.35);  // Raio máximo = 35% do comprimento
+    const finalRadius = maxRadius;
+    const capsuleLength = Math.max(lengthX * 0.6, lengthX - finalRadius * 2);
 
     // Create capsule geometry oriented along Y, then rotate to X
     const capsuleGeom = createCapsuleGeometry(finalRadius, capsuleLength, 16, segments);
@@ -158,9 +142,9 @@ export function createShieldMesh(targetObject, options = {}) {
     });
 
     const shieldMesh = new THREE.Mesh(capsuleGeom, shieldMaterial);
-    // Position at center of target (relative to target's local origin)
-    shieldMesh.position.set(-1, 0, 0);
-    // Store reference to uniforms for animation updates
+    // Posicionar no centro do bounding box do submarino (em coordenadas locais)
+    shieldMesh.position.set(center.x, center.y, center.z);
+    // Guardar referência aos uniforms para animação
     shieldMesh.shieldUniforms = shieldMaterial.uniforms;
     return shieldMesh;
 }
@@ -177,12 +161,25 @@ function computeLocalBoundingBox(targetObject) {
     // Transform children from world space back into the target's local space
     const inverseWorld = new THREE.Matrix4().copy(targetObject.matrixWorld).invert();
 
+    let first = true;
     targetObject.traverse((child) => {
         // Ignore bubbles and other particle groups by class name
         if (child.type === 'MyBubbleGroup' || (child.constructor && child.constructor.name === 'MyBubbleGroup')) {
             return;
         }
+        
         if (child.isMesh && child.geometry) {
+            // Ignorar também o periscópio, torre e partes muito altas que distorcem o shield
+            // Verificar se a mesh está muito acima do centro do submarino
+            const worldPos = new THREE.Vector3();
+            child.getWorldPosition(worldPos);
+            const localPos = worldPos.applyMatrix4(inverseWorld);
+            
+            // Ignorar meshes que estão muito acima (torre/periscópio)
+            if (localPos.y > 2.5) {
+                return;
+            }
+            
             const geom = child.geometry;
             if (!geom.boundingBox) {
                 geom.computeBoundingBox();
@@ -191,7 +188,13 @@ function computeLocalBoundingBox(targetObject) {
             // child.matrixWorld -> target local space
             tempMatrix.multiplyMatrices(inverseWorld, child.matrixWorld);
             tempBox.applyMatrix4(tempMatrix);
-            box.union(tempBox);
+            
+            if (first) {
+                box.copy(tempBox);
+                first = false;
+            } else {
+                box.union(tempBox);
+            }
         }
     });
     return box;
