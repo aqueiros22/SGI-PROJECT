@@ -420,6 +420,20 @@ class MyContents  {
             return keyframes;
         }
 
+        // Path generator for shark
+        function generateSharkPath(center, radius, points, duration, height) {
+            const keyframes = [];
+            for (let i = 0; i <= points; i++) {
+                const a = (i / points) * Math.PI * 2;
+                const x = center.x + Math.cos(a) * radius;
+                const z = center.z + Math.sin(a) * radius;
+                const y = center.y + Math.sin(a * 5) + height;
+                const t = (i / points) * duration;
+                keyframes.push({ time: t, pos: [x, y, z] });
+            }
+            return keyframes;
+        }
+
         // Create Flock
         this.flock = new MyFlock({ count: 50, center: new THREE.Vector3(0.5, 3.0, 0), spread: 2.2 });
         this.flock.avoidTarget = submarine;
@@ -477,7 +491,8 @@ class MyContents  {
 
         // Add Shark
         const shark = new MyShark();
-        shark.position.set(-10, 3, 20);
+        const sharkPath = generateSharkPath(new THREE.Vector3(0, 3, 0), 12.5, 200, 40, 5);
+        shark.setPath(sharkPath, true, now);
         this.app.scene.add(shark);
         this.shark = shark;
 
