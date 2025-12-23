@@ -113,7 +113,7 @@ class MyApp  {
         this.renderPass = renderPass;
 
         // Fog pass (underwater fog effect)
-        this.fogPass = createFogPass(0x3a6ea5, 0.045); // blueish fog
+        this.fogPass = createFogPass(0x3a6ea5, 0.05); // blueish fog
         this.composer.addPass(this.fogPass);
 
 
@@ -142,7 +142,7 @@ class MyApp  {
         this.periscopeRenderPass = periscopeRenderPass;
 
         // Fog pass for periscope view
-        this.periscopeFogPass = createFogPass(0x3a6ea5, 0.045);
+        this.periscopeFogPass = createFogPass(0x3a6ea5, 0.05);
         this.periscopeComposer.addPass(this.periscopeFogPass);
 
         // Bokeh pass for periscope DoF

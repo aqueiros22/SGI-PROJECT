@@ -135,6 +135,9 @@ class MyContents  {
         this.sandPuffs = []; // Active sand puff particle systems
 
         this.marineSnow = null; // Continuous falling particles
+
+        // Sky dome de vídeo (esfera invertida)
+        this.videoSkySphere = null;
     }
 
     // Apply current fish noise params to all fish materials in the scene
@@ -172,8 +175,13 @@ class MyContents  {
         const r2 = new MyRock(makeOpts(0.6)); r2.position.set(1.5, 2, 0.5);
         const r3 = new MyRock(makeOpts(1.1)); r3.position.set(3.0, 2.3, -2.0);
         const r4 = new MyRock(makeOpts(0.7)); r4.position.set(-4.0, 2.4, 2.5);
+        const r5 = new MyRock(makeOpts(0.9)); r5.position.set(10, 1.8, -1.6);
+        const r6 = new MyRock(makeOpts(0.5)); r6.position.set(6, 1.4, 3.0);
+        const r7 = new MyRock(makeOpts(0.75)); r7.position.set(-2, 1.3, 5.0);
+        const r8 = new MyRock(makeOpts(0.65)); r8.position.set(-10, 2.1, 10);
+        const r9 = new MyRock(makeOpts(0.85)); r9.position.set(-6.0, 2, -2.5);
         // Enable shadows for rocks
-        [r1, r2, r3, r4].forEach(rock => {
+        [r1, r2, r3, r4, r5, r6, r7, r8, r9].forEach(rock => {
             rock.traverse(child => {
                 if (child.isMesh) {
                     child.castShadow = true;
@@ -181,7 +189,7 @@ class MyContents  {
                 }
             });
         });
-        this.rocksGroup.add(r1, r2, r3, r4);
+        this.rocksGroup.add(r1, r2, r3, r4, r5, r6, r7, r8, r9);
     }
 
     // Set up a looping video texture as the scene background
@@ -204,6 +212,9 @@ class MyContents  {
                 console.error('Video failed to load:', e, video.error);
             });
             
+  
+            video.playbackRate = 2;
+
             video.play().catch((err) => {
                 console.warn('Autoplay blocked; click to start video.', err);
             });
@@ -218,9 +229,27 @@ class MyContents  {
             tex.magFilter = THREE.LinearFilter;
             tex.generateMipmaps = false;
 
-            this.app.scene.background = tex;
-            console.log('Scene background set to video texture');
+      
+
+            // Guardar referência à textura de vídeo
             this.videoBackground = { video, texture: tex };
+
+            // Criar uma esfera grande invertida (sky dome) com o vídeo
+            const radius = 20;
+            const skyGeo = new THREE.SphereGeometry(radius, 64, 64);
+            const skyMat = new THREE.MeshBasicMaterial({
+                map: tex,
+                side: THREE.BackSide,
+                // não sofre com fog nem tone mapping, fica mais "vivo"
+                fog: false,
+                toneMapped: false
+            });
+            const skySphere = new THREE.Mesh(skyGeo, skyMat);
+            skySphere.name = 'VideoSkySphere';
+            this.app.scene.add(skySphere);
+            this.videoSkySphere = skySphere;
+
+            console.log('Video sky sphere created with ocean background');
         } catch (e) {
             console.error('Video background setup failed:', e);
         }
@@ -231,9 +260,10 @@ class MyContents  {
         if (!enabled) {
             // Disable: set to dark color
             this.app.scene.background = new THREE.Color(0x101010);
-        } else if (this.videoBackground && this.videoBackground.texture) {
-            // Enable: restore video texture
-            this.app.scene.background = this.videoBackground.texture;
+            if (this.videoSkySphere) this.videoSkySphere.visible = false;
+        } else {
+            // Enable: mostrar a esfera de vídeo
+            if (this.videoSkySphere) this.videoSkySphere.visible = true;
         }
     }
 
@@ -275,9 +305,13 @@ class MyContents  {
         const c2 = new MyCoral({ iterations: 5, length: 0.12, angle: Math.PI/8 }); c2.position.set(0.5, 1.3, 1.5);
         const c3 = new MyCoral({ iterations: 4, length: 0.2, angle: Math.PI/8 }); c3.position.set(2.5, 1.3, -3.5);
         const c4 = new MyCoral({ iterations: 6, length: 0.1, angle: Math.PI/8 }); c4.position.set(4.0, 0.8, 2.5);
-        const c5 = new MyCoral2(); c5.position.set(-1.5, 1, -2.5);
+        const c5 = new MyCoral2(); c5.position.set(-4, 1, -5.5);
+        const c6 = new MyCoral2(); c6.position.set(3.0, 1.2, 6);
+        const c7 = new MyCoral({ iterations: 6, length: 0.18, angle: Math.PI/8 }); c7.position.set(6, 0.8, 9);
+        const c8 = new MyCoral({ iterations: 6, length: 0.24, angle: Math.PI/8 }); c8.position.set(5, 0.8, -5);
+
         // Enable shadows for corals
-        [c1, c2, c3, c4, c5].forEach(coral => {
+        [c1, c2, c3, c4, c5, c6, c7, c8].forEach(coral => {
             coral.traverse(child => {
                 if (child.isMesh) {
                     child.castShadow = true;
@@ -285,18 +319,21 @@ class MyContents  {
                 }
             });
         });
-        this.coralsGroup.add(c1, c2, c3, c4, c5);
+        this.coralsGroup.add(c1, c2, c3, c4, c5, c6, c7, c8);
 
         // Seaweeds
         const s1 = new MySeaweed({ iterations: 7, length: 0.4 }); s1.position.set(-1.0, 1.2, 1.8);
-        const s2 = new MySeaweed({ iterations: 8, length: 0.5 }); s2.position.set(1.8, 1.0, -1.5);
+        const s2 = new MySeaweed({ iterations: 8, length: 0.5 }); s2.position.set(1.8, 1.0, -1);
         const s3 = new MySeaweed({ iterations: 6, length: 0.6 }); s3.position.set(-1, 1.1, -0.8);
         const s4 = new MySeaweed({ iterations: 10, length: 0.3 }); s4.position.set(3.5, 0.9, 1.2);
         const s5 = new MySeaweed({ iterations: 13, length: 0.4 }); s5.position.set(0.0, 1.3, -2.0);
         const s6 = new MySeaweed({ iterations: 9, length: 0.5 }); s6.position.set(-3.5, 1.0, 0.5);
-        const s7 = new MySeaweed({ iterations: 5, length: 0.5 }); s7.position.set(2.2, 1.2, 2.8);
+        const s7 = new MySeaweed({ iterations: 5, length: 0.5 }); s7.position.set(-6, 1.2, 7);
+        const s8 = new MySeaweed({ iterations: 7, length: 0.4 }); s8.position.set(-5, 1.1, 5.0);
+        const s9 = new MySeaweed({ iterations: 8, length: 0.6 }); s9.position.set(5, 0.9, 7);
+        const s10 = new MySeaweed({ iterations: 6, length: 0.5 }); s10.position.set(-4.0, 1.0, 2.0);
         // Enable shadows for seaweeds
-        [s1, s2, s3, s4, s5, s6, s7].forEach(seaweed => {
+        [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10].forEach(seaweed => {
             seaweed.traverse(child => {
                 if (child.isMesh) {
                     child.castShadow = true;
@@ -304,7 +341,7 @@ class MyContents  {
                 }
             });
         });
-        this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7);
+        this.seaweedsGroup.add(s1, s2, s3, s4, s5, s6, s7, s8, s9, s10);
 
         // Bubbles
         const b1 = new MyBubbleGroup({ count: 12, radiusRange: [0.02, 0.05], spread: { x: 0.18, y: 0.6, z: 0.18 }, minSeparation: 0.035, brightness: 0.7, opacity: 0.5 }); b1.position.set(-0.5, 1.5, 1.2);
@@ -528,9 +565,9 @@ class MyContents  {
 
         this.buildSeafloor()
 
-        // Marine snow across the scene
+        // Marine snow across the scene (mais denso e vis eivel)
         this.marineSnow = new MyMarineSnow({
-            count: 1500,
+            count: 2200,
             areaX: 70,
             areaZ: 70,
             topY: 15,
@@ -540,7 +577,8 @@ class MyContents  {
             meanderAmp: 0.05,
             meanderFreq: 0.25,
             wind: new THREE.Vector2(0.006, 0.0),
-            size: 0.022
+            // flocos ligeiramente maiores para se verem melhor
+            size: 0.042
         });
         this.app.scene.add(this.marineSnow);
         if (this.marineSnow) this.marineSnow.visible = !!this.marineSnowEnabled;
@@ -682,12 +720,8 @@ class MyContents  {
             if (this._hud.el) this._hud.el.classList.remove('hidden');
         } else {
             this.app.scene.fog = null
-            // Restore video background if available
-            if (this.videoBackground && this.videoBackground.texture) {
-                this.app.scene.background = this.videoBackground.texture;
-            } else {
-                this.app.scene.background = new THREE.Color(0x101010);
-            }
+            // Background simples (cor escura); vídeo só na esfera
+            this.app.scene.background = new THREE.Color(0x101010);
             this._uwCockpitLocal = null;
             this._depthRefY = null;
             if (this.app.controls) this.app.controls.enabled = true;
