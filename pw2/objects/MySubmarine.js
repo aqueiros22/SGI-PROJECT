@@ -498,7 +498,7 @@ class MySubmarine extends THREE.Object3D {
 
         // Create new shield
         this.shield = createShieldMesh(this, {
-            padding: 0.5,
+            padding: 0.1,
             color: this.shieldControls.color,
             segments: 48
         });
