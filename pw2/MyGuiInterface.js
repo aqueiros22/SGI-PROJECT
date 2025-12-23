@@ -43,7 +43,6 @@ class MyGuiInterface  {
         // adds a folder to the gui interface for the camera
         const cameraFolder = this.datgui.addFolder('Camera')
         cameraFolder.add(this.app, 'activeCameraName', [ 'FreeFly', 'Submarine', 'Fixed', 'Left', 'Top', 'Front' ] ).name("active camera");
-        // note that we are using a property from the app 
         cameraFolder.add(this.app.activeCamera.position, 'x', -20, 20).name("x coord");
         cameraFolder.open();
 
@@ -83,7 +82,6 @@ class MyGuiInterface  {
 
         // Small flock controls
         const flockFolder = this.datgui.addFolder('Flock');
-        // ensure initial values exist on contents
         if (this.contents.flockCenter === undefined) {
             this.contents.flockCenter = { x: 0.5, y: 3.0, z: 0 };
         }
@@ -93,7 +91,6 @@ class MyGuiInterface  {
 
         flockFolder.add(this.contents.flockParams, 'spread', 0.5, 8.0, 0.1).name('spread').onChange(v => {
             if (this.contents.flock) {
-                // prefer a proper API if available so redistribution can be handled safely
                 if (typeof this.contents.flock.setSpread === 'function') {
                     this.contents.flock.setSpread(v, true);
                 } else {
@@ -101,13 +98,12 @@ class MyGuiInterface  {
                 }
             }
         });
-        // avoidance controls: radius, repulsion strength, panic impulse
+        // Flock avoidance controls
         flockFolder.add(this.contents.flockParams, 'avoidRadius', 0.0, 20.0, 1).name('avoid radius').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.avoidRadius = v;
             }
         });
-        // Combined panic factor: controls repulsion strength and immediacy
         flockFolder.add(this.contents.flockParams, 'panicFactor', 0.0, 20.0, 1).name('panic factor').onChange(v => {
             if (this.contents.flock) {
                 this.contents.flock.panicFactor = v;
@@ -119,7 +115,6 @@ class MyGuiInterface  {
         const bvhFolder = this.datgui.addFolder('Optimization & BVH');
         
         bvhFolder.add(this.contents, 'useBVH').name('Enable Acceleration').onChange(val => {
-            // Propagate the change to the Flock
             if (this.contents.flock) {
                 this.contents.flock.useBVH = val;
             }
@@ -127,7 +122,6 @@ class MyGuiInterface  {
         });
 
         bvhFolder.add(this.contents, 'showBVHHelper').name('Show Helper').onChange(val => {
-            // Helper logic is handled inside MyContents
             this.contents.updateBVHHelperState();
         });
         
@@ -147,11 +141,9 @@ class MyGuiInterface  {
                 // Update dome glass material
                 if (sub.dome && sub.dome.material) {
                     if (v) {
-                        // Light on: make glass emissive with spotlight color
                         sub.dome.material.emissive.copy(sub.spotLight.color);
                         sub.dome.material.emissiveIntensity = 1;
                     } else {
-                        // Light off: remove emissive
                         sub.dome.material.emissive.setHex(0x000000);
                         sub.dome.material.emissiveIntensity = 0;
                     }
@@ -161,7 +153,6 @@ class MyGuiInterface  {
             frontFolder.addColor(lc, 'frontLightColor').name('Color').onChange(v => {
                 if (sub.spotLight) {
                     sub.spotLight.color.set(v);
-                    // Update dome emissive color if light is on
                     if (lc.frontLightOn && sub.dome && sub.dome.material) {
                         sub.dome.material.emissive.copy(sub.spotLight.color);
                     }
