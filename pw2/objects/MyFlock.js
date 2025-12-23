@@ -62,7 +62,7 @@ class MyFlock extends THREE.Group {
     this.useBVH = false; 
     this.worldColliderMesh = null; 
     this.terrain = null; // Reference to heightmap terrain for floor collision
-    this.minHeightAboveGround = 0.5; // Minimum distance above terrain
+    this.minHeightAboveGround = 1.8; // Minimum distance above terrain
 
     this._applySpread(this.spread);
 
