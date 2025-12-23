@@ -58,7 +58,6 @@ class MyGuiInterface  {
         const periscopeFolder = this.datgui.addFolder('Periscope HUD');
         periscopeFolder.add(this.app.periscopeParams, 'enabled').name('Enable Periscope');
         periscopeFolder.add(this.app.periscopeParams, 'vignetteRadius', 0.5, 1.0, 0.01).name('Viewport Radius');
-        periscopeFolder.add(this.app.periscopeParams, 'borderWidth', 0.0, 0.2, 0.01).name('Border Width');
         periscopeFolder.add(this.app.periscopeParams, 'tintStrength', 0.0, 1.0, 0.05).name('Tint Strength');
         periscopeFolder.add(this.app.periscopeParams, 'dirtOpacity', 0.0, 1.0, 0.05).name('Lens Dirt');
         

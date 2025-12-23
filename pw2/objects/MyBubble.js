@@ -3,12 +3,12 @@ import * as THREE from 'three';
 class MyBubble extends THREE.Object3D {
   /**
    * @param {object} o
-   * @param {number} o.radius        - raio da bolha (default 0.05)
-   * @param {number} o.segments      - segmentos da esfera (default 16)
-   * @param {number} o.color         - cor base (default 0xaee9ff)
-   * @param {number} o.opacity       - opacidade [0..1] (default 0.55)
-   * @param {number} o.shininess     - brilho phong (default 80)
-   * @param {number} o.specular      - cor especular (default 0xffffff)
+   * @param {number} o.radius        - radius of the bubble (default 0.05)
+   * @param {number} o.segments      - sphere segments (default 16)
+   * @param {number} o.color         - base color (default 0xaee9ff)
+   * @param {number} o.opacity       - opacity [0..1] (default 0.55)
+   * @param {number} o.shininess     - phong shininess (default 80)
+   * @param {number} o.specular      - specular color (default 0xffffff)
    */
   constructor(o = {}) {
     super();
@@ -20,7 +20,7 @@ class MyBubble extends THREE.Object3D {
     const shininess = o.shininess ?? 80;
     const specular  = o.specular  ?? 0xffffff;
 
-    // reutiliza geometria/material estáticos se já existirem (eficiente)
+    // reutilize the geometry and material if possible (to save memory)
     if (!MyBubble._geom || MyBubble._geom.parameters?.rad !== radius || MyBubble._geom.parameters?.seg !== segments) {
       const g = new THREE.SphereGeometry(radius, segments, segments);
       g.parameters = { rad: radius, seg: segments };
@@ -33,11 +33,9 @@ class MyBubble extends THREE.Object3D {
         shininess,
         transparent: true,
         opacity,
-        // kinda "vidro"
         reflectivity: 0.25
       });
     } else {
-      // para mudar cor/opacidade por bolha 
       MyBubble._mat = MyBubble._mat.clone();
       MyBubble._mat.color.set(color);
       MyBubble._mat.opacity = opacity;

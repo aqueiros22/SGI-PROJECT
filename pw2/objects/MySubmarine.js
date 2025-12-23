@@ -276,15 +276,14 @@ class MySubmarine extends THREE.Object3D {
         }
       
 
-        // Posicionar o propeller no fim do casco
+        // Position propeller at rear of submarine
         propellerGroup.position.x = -hullLength / 2 - hullLength * 0.6 - 0.5 * scale;
         propellerGroup.rotation.y = Math.PI/2;
         this.add(propellerGroup);
         this.mainPropeller = propellerGroup;
 
-        // Emissor de bolhas do motor (logo atr e1s da h f7lice)
+        // Emission of bubbles from the propeller area
         const engineBubbles = new MyBubbleGroup({
-            // mais bolhas no emissor do motor
             count: 32,
             radiusRange: [0.02 * scale, 0.05 * scale],
             spread: { x: 0.25 * scale, y: 0.7 * scale, z: 0.25 * scale },

@@ -93,15 +93,15 @@ class MyCoral extends THREE.Object3D {
 
         const lsystemString = generateLSystemString(axiom, stochasticRules, iterations);
 
-        // detalhado
+        // detailed: full L-system
         const detailedGroup = new THREE.Group();
         this.buildCoral(lsystemString, geometry, material, length, angle, detailedGroup);
 
-        // intermédio (pruned): mantém apenas tronco + ramos principais
+        // mid LOD: pruned L-system
         const midGroup = new THREE.Group();
         this.buildCoralPruned(lsystemString, material, length, angle, midGroup, pruneDepth);
 
-        // simples (proxy de blocos)
+        // simple LOD: basic shape
         const simpleGroup = new THREE.Group();
         const totalH = Math.max(0.3, iterations * length * 0.8);
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.10, totalH, 6), material);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MyFish } from './MyFish.js';
 
-// Import BVH essentials (mantido caso queira usar BVH no futuro)
+// Import BVH essentials
 import { 
     MeshBVH, 
     acceleratedRaycast, 
@@ -23,9 +23,9 @@ const _obsForce = new THREE.Vector3();
 const _checkPos = new THREE.Vector3();
 const _targetPos = new THREE.Vector3();
 
-// Auxiliaries
-const _vA = new THREE.Vector3(); // Usado para pegar a posição do obstáculo
-const _closestPoint = new THREE.Vector3(); // Usado apenas no BVH
+
+const _vA = new THREE.Vector3(); // Used for simple obstacle avoidance
+const _closestPoint = new THREE.Vector3(); // Used only in BVH
 
 class MyFlock extends THREE.Group {
   constructor(options = {}) {
@@ -221,33 +221,32 @@ class MyFlock extends THREE.Group {
 
       } else if (!this.useBVH && this.softObstacles.length > 0) {
         
-        // === MODO SIMPLES (PONTO A PONTO) ===
-        // Ignora a geometria complexa. Considera o obstáculo como uma esfera centrada.
+        // Simple mode 
         
         for (let k = 0; k < this.softObstacles.length; k++) {
             const obs = this.softObstacles[k];
             if (!obs.object) continue;
 
-            // 1. Pegar a posição do centro do obstáculo no mundo
+            // 1. Take world position of obstacle
             _vA.setFromMatrixPosition(obs.object.matrixWorld);
 
-            // 2. Calcular distância quadrática (Fish vs Obstacle Center)
+            // 2. Calculate squared distance (Fish vs Obstacle Center)
             const distSq = b.position.distanceToSquared(_vA);
             
-            // Raio de colisão aproximado (raio definido + margem de 2.0)
+            // Approximate collision radius (defined radius + margin of 2.0)
             const radius = this.softObstacleRadius + 2.0; 
 
-            // 3. Se estiver dentro do raio, empurra para fora
+            // 3. If inside radius, push out
             if (distSq < radius * radius) {
                 const dist = Math.sqrt(distSq);
                 
-                // Vetor de direção: Do Obstáculo PARA o Peixe
+                // Direction vector: From Obstacle TO Fish
                 _obsForce.subVectors(b.position, _vA).normalize();
                 
-                // Quanto mais perto, mais forte o empurrão
+                // The closer, the stronger the push
                 const strength = (1.0 - dist / radius);
                 
-                // Aplica a força
+                // Apply force
                 b.acceleration.addScaledVector(_obsForce, strength * this.maxForce * 5.0);
             }
         }

@@ -40,18 +40,16 @@ export function createShieldMaterial(options = {}) {
 function createCapsuleGeometry(radius, length, capSegments = 16, radialSegments = 32) {
     const halfLength = length / 2;
 
-    // Cria o cilindro central
+
     const cylinderGeom = new THREE.CylinderGeometry(radius, radius, length, radialSegments, 1, true);
 
-    // Cria as tampas esféricas
     const topCapGeom = new THREE.SphereGeometry(radius, radialSegments, capSegments, 0, Math.PI * 2, 0, Math.PI / 2);
     const bottomCapGeom = new THREE.SphereGeometry(radius, radialSegments, capSegments, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
 
-    // Posiciona as tampas
     topCapGeom.translate(0, halfLength, 0);
     bottomCapGeom.translate(0, -halfLength, 0);
 
-    // Junta as geometrias
+
     const geometries = [cylinderGeom, topCapGeom, bottomCapGeom];
     const capsuleGeom = new THREE.BufferGeometry();
 
@@ -104,28 +102,23 @@ export function createShieldMesh(targetObject, options = {}) {
         segments = 32
     } = options;
 
-    // Usar computeLocalBoundingBox para ignorar bubbles corretamente
+
     const box = computeLocalBoundingBox(targetObject);
     const size = new THREE.Vector3();
     box.getSize(size);
     const center = new THREE.Vector3();
     box.getCenter(center);
     
-    // Debug: mostrar valores calculados
+
     console.log('Shield Debug:', {
         size: { x: size.x.toFixed(2), y: size.y.toFixed(2), z: size.z.toFixed(2) },
         center: { x: center.x.toFixed(2), y: center.y.toFixed(2), z: center.z.toFixed(2) }
     });
 
-    // Forçar cápsula alongada (cilindro com tampas arredondadas)
-    // O submarino está alongado no eixo X
-    const lengthX = size.x + padding * 2;  // Comprimento total com padding
-    const radius = Math.max(size.y, size.z) / 2 + padding;  // Raio da secção circular
-    
-    // Para garantir formato cilíndrico alongado:
-    // - O raio deve ser menor que metade do comprimento
-    // - Forçar um comprimento mínimo para evitar formato esférico
-    const maxRadius = Math.min(radius, lengthX * 0.35);  // Raio máximo = 35% do comprimento
+    const lengthX = size.x + padding * 2; 
+    const radius = Math.max(size.y, size.z) / 2 + padding; 
+
+    const maxRadius = Math.min(radius, lengthX * 0.35); 
     const finalRadius = maxRadius;
     const capsuleLength = Math.max(lengthX * 0.6, lengthX - finalRadius * 2);
 
@@ -169,13 +162,11 @@ function computeLocalBoundingBox(targetObject) {
         }
         
         if (child.isMesh && child.geometry) {
-            // Ignorar também o periscópio, torre e partes muito altas que distorcem o shield
-            // Verificar se a mesh está muito acima do centro do submarino
             const worldPos = new THREE.Vector3();
             child.getWorldPosition(worldPos);
             const localPos = worldPos.applyMatrix4(inverseWorld);
             
-            // Ignorar meshes que estão muito acima (torre/periscópio)
+            // Ignore parts higher than 2.5 units above the submarine center
             if (localPos.y > 2.5) {
                 return;
             }

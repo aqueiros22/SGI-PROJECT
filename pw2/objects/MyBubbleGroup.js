@@ -5,14 +5,14 @@ import { MyBubble } from './MyBubble.js';
 class MyBubbleGroup extends THREE.Object3D {
   /**
    * @param {object} o
-   * @param {number} o.count              - nº de bolhas (default 8)
-   * @param {[number,number]} o.radiusRange - [min,max] raio (default [0.02,0.06])
-   * @param {{x:number,y:number,z:number}} o.spread - meia-extensão do volume (default {x:0.2,y:0.5,z:0.2})
-   * @param {number} o.minSeparation      - distância mínima entre centros (default 0.04)
-   * @param {number} o.ascendSpeed        - vel. ascensão (unid/seg) para futuro (default 0.25)
-   * @param {number} o.brightness         - 0..1 afeta specular/shine (default 0.6)
-   * @param {number} o.opacity            - opacidade das bolhas (default 0.55)
-   * @param {number} o.color              - cor base (default 0xaee9ff)
+   * @param {number} o.count              - nº of bubbles (default 8)
+   * @param {[number,number]} o.radiusRange - [min,max] radius (default [0.02,0.06])
+   * @param {{x:number,y:number,z:number}} o.spread - half-extent of the volume (default {x:0.2,y:0.5,z:0.2})
+   * @param {number} o.minSeparation      - minimum distance between centers (default 0.04)
+   * @param {number} o.ascendSpeed        - ascend speed (units/sec) for future use (default 0.25)
+   * @param {number} o.brightness         - 0..1 affects specular/shine (default 0.6)
+   * @param {number} o.opacity            - opacity of the bubbles (default 0.55)
+   * @param {number} o.color              - base color (default 0xaee9ff)
    */
   constructor(o = {}) {
     super();
