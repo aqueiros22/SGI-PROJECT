@@ -39,20 +39,22 @@ export function createShieldMaterial(options = {}) {
 
 function createCapsuleGeometry(radius, length, capSegments = 16, radialSegments = 32) {
     const halfLength = length / 2;
-    
-    // Create parts
+
+    // Cria o cilindro central
     const cylinderGeom = new THREE.CylinderGeometry(radius, radius, length, radialSegments, 1, true);
+
+    // Cria as tampas esféricas
     const topCapGeom = new THREE.SphereGeometry(radius, radialSegments, capSegments, 0, Math.PI * 2, 0, Math.PI / 2);
     const bottomCapGeom = new THREE.SphereGeometry(radius, radialSegments, capSegments, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    
-    // Position caps
+
+    // Posiciona as tampas
     topCapGeom.translate(0, halfLength, 0);
     bottomCapGeom.translate(0, -halfLength, 0);
-    
-    // Merge geometries
+
+    // Junta as geometrias
     const geometries = [cylinderGeom, topCapGeom, bottomCapGeom];
     const capsuleGeom = new THREE.BufferGeometry();
-    
+
     // Manually merge (simple approach)
     let totalVertices = 0;
     let totalIndices = 0;
@@ -102,8 +104,33 @@ export function createShieldMesh(targetObject, options = {}) {
         segments = 32
     } = options;
 
-    // Compute bounding box of target
-    const box = new THREE.Box3().setFromObject(targetObject);
+    // Compute bounding box and center ignoring bubbles
+    const box = new THREE.Box3();
+    const tempBox = new THREE.Box3();
+    const tempMatrix = new THREE.Matrix4();
+    targetObject.updateMatrixWorld(true);
+    const inverseWorld = new THREE.Matrix4().copy(targetObject.matrixWorld).invert();
+    let first = true;
+    targetObject.traverse((child) => {
+        if (child.type === 'MyBubbleGroup' || (child.constructor && child.constructor.name === 'MyBubbleGroup')) {
+            return;
+        }
+        if (child.isMesh && child.geometry) {
+            const geom = child.geometry;
+            if (!geom.boundingBox) {
+                geom.computeBoundingBox();
+            }
+            tempBox.copy(geom.boundingBox);
+            tempMatrix.multiplyMatrices(inverseWorld, child.matrixWorld);
+            tempBox.applyMatrix4(tempMatrix);
+            if (first) {
+                box.copy(tempBox);
+                first = false;
+            } else {
+                box.union(tempBox);
+            }
+        }
+    });
     const size = new THREE.Vector3();
     box.getSize(size);
     const center = new THREE.Vector3();
@@ -111,16 +138,18 @@ export function createShieldMesh(targetObject, options = {}) {
 
     // Determine capsule dimensions based on bounding box
     // The submarine is elongated along X axis
-    const length = size.x;  // Length along the main axis
-    const radius = Math.max(size.y, size.z) / 2 + padding;  // Radius from the cross-section
-    const capsuleLength = Math.max(0, length - radius * 2) + padding * 2;  // Cylinder length (excluding caps)
-    
+    const lengthX = size.x;
+    const radius = Math.max(size.y, size.z) / 2 + padding;
+    // Garante que o raio não é maior que metade do comprimento útil
+    const maxRadius = Math.max(0.05, (lengthX - padding * 2) * 0.5);
+    const finalRadius = Math.min(radius, maxRadius);
+    const capsuleLength = Math.max(0.001, lengthX - finalRadius * 2);
+
     // Create capsule geometry oriented along Y, then rotate to X
-    const capsuleGeom = createCapsuleGeometry(radius, capsuleLength, 16, segments);
-    
+    const capsuleGeom = createCapsuleGeometry(finalRadius, capsuleLength, 16, segments);
     // Rotate to align with X axis (submarine's main axis)
     capsuleGeom.rotateZ(Math.PI / 2);
-    
+
     // Create shield material
     const shieldMaterial = createShieldMaterial({
         color: new THREE.Color(color),
@@ -129,15 +158,43 @@ export function createShieldMesh(targetObject, options = {}) {
     });
 
     const shieldMesh = new THREE.Mesh(capsuleGeom, shieldMaterial);
-    
     // Position at center of target (relative to target's local origin)
-    const localCenter = targetObject.worldToLocal(center.clone());
-    shieldMesh.position.copy(localCenter);
-
+    shieldMesh.position.set(-1, 0, 0);
     // Store reference to uniforms for animation updates
     shieldMesh.shieldUniforms = shieldMaterial.uniforms;
-
     return shieldMesh;
+}
+
+// Compute a bounding box in the *local* space of the target object, ignoring bubbles
+function computeLocalBoundingBox(targetObject) {
+    const box = new THREE.Box3();
+    const tempBox = new THREE.Box3();
+    const tempMatrix = new THREE.Matrix4();
+
+    // Ensure matrices are up to date
+    targetObject.updateMatrixWorld(true);
+
+    // Transform children from world space back into the target's local space
+    const inverseWorld = new THREE.Matrix4().copy(targetObject.matrixWorld).invert();
+
+    targetObject.traverse((child) => {
+        // Ignore bubbles and other particle groups by class name
+        if (child.type === 'MyBubbleGroup' || (child.constructor && child.constructor.name === 'MyBubbleGroup')) {
+            return;
+        }
+        if (child.isMesh && child.geometry) {
+            const geom = child.geometry;
+            if (!geom.boundingBox) {
+                geom.computeBoundingBox();
+            }
+            tempBox.copy(geom.boundingBox);
+            // child.matrixWorld -> target local space
+            tempMatrix.multiplyMatrices(inverseWorld, child.matrixWorld);
+            tempBox.applyMatrix4(tempMatrix);
+            box.union(tempBox);
+        }
+    });
+    return box;
 }
 
 
