@@ -1,67 +1,46 @@
+// MyShark.js
 import * as THREE from 'three';
-
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
 
 class MyShark extends THREE.Object3D {
 
     constructor(params = {}) {
-
         super();
-        const {
-            scale = 1.8,
-            modelPath = 'models/Shark.glb'
-
-        } = params;
-
+        const { scale = 1.8, modelPath = 'models/Shark.glb' } = params;
         this.scale.set(scale, scale, scale);
         this.isLoaded = false;
-        this.mixer = null; // For animations if they exist
+        this.mixer = null;
         this.animations = [];
-        this.swimSpeed = 1;     // speed factor
-        this.forwardSpeed = 1;      // units per second
-
-        // Keyframe path support
+        this.swimSpeed = 1;
+        this.forwardSpeed = 1;
         this.path = null;
         this.pathDuration = 0;
         this.pathLoop = true;
         this.pathStartTime = 0;
         this.orientationSlerpSpeed = 6.0;
-
-        // Load the GLTF model
+        this.colliderMesh = null; 
 
         const loader = new GLTFLoader();
-
-        loader.load(
-            modelPath,
-            (gltf) => {
-                this.onModelLoaded(gltf);
-            },
-            (progress) => {
-                console.log(`Shark loading: ${(progress.loaded / progress.total * 100).toFixed(2)}%`);
-            },
-            (error) => {
-                console.error('Error loading shark model:', error);
-            }
-        );
+        loader.load(modelPath, (gltf) => this.onModelLoaded(gltf));
     }
+
     onModelLoaded(gltf) {
         const model = gltf.scene;
-        
+        let visualMesh = null;
+
         model.traverse((child) => {
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
+                if (!visualMesh) visualMesh = child;
+
                 if (child.material) {
                     child.material.needsUpdate = true;
                     if (child.material.emissive === undefined) {
                         child.material.emissive = new THREE.Color(0x000000);
                     }
                 }
-                try {
-                    if (child.geometry && !child.geometry.boundsTree && typeof child.geometry.computeBoundsTree === 'function') {
-                        child.geometry.computeBoundsTree();
-                    }
-                } catch(e) {}
             }
         });
 
@@ -77,12 +56,39 @@ class MyShark extends THREE.Object3D {
             const action = this.mixer.clipAction(clip);
             action.play();
         }
-        console.log('Shark model loaded successfully');
-    }
 
+
+        if (visualMesh && visualMesh.geometry) {
+
+            const proxyGeometry = visualMesh.geometry.clone();
+
+   
+            visualMesh.updateMatrix();
+ 
+            proxyGeometry.applyMatrix4(visualMesh.matrix);
+            proxyGeometry.computeBoundsTree();
+
+            const colliderMaterial = new THREE.MeshBasicMaterial({
+                visible: false,
+                color: 0xff0000,
+                wireframe: true
+            });
+
+            this.colliderMesh = new THREE.Mesh(proxyGeometry, colliderMaterial);
+            this.colliderMesh.name = "SharkCollider_Proxy";
+            
+
+            this.add(this.colliderMesh);
+
+            console.log('Shark model loaded & Static Proxy Collider generated successfully');
+        } else {
+            console.error("Could not find a visual mesh inside the GLTF to create a collider proxy.");
+        }
+    }
 
     update(deltaTime) {
         const dtSec = deltaTime > 1 ? deltaTime / 1000 : deltaTime;
+        
         if (this.mixer) this.mixer.update(dtSec);
         
         if (this.path && this.path.length >= 2 && this.pathDuration > 0) {
@@ -92,6 +98,7 @@ class MyShark extends THREE.Object3D {
             this.position.addScaledVector(worldDir, Math.max(0, this.forwardSpeed) * dtSec);
         }
     }
+
 
     setPath(keyframes, loop = true, startTime = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000) {
         if (!keyframes || keyframes.length === 0) {
@@ -131,10 +138,8 @@ class MyShark extends THREE.Object3D {
             }
             right.normalize();
             const trueUp = new THREE.Vector3().crossVectors(right, dir).normalize();
-            // Align local -Z to motion direction to keep head leading; use fixed worldUp to avoid barrel roll
             const mat = new THREE.Matrix4().makeBasis(right, trueUp, dir.clone().negate());
             let targetQuaternion = new THREE.Quaternion().setFromRotationMatrix(mat);
-            // Optional 180º flip around Y if model faces the wrong way
             const flipY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
             targetQuaternion.multiply(flipY);
             const slerpFactor = 1 - Math.exp(-this.orientationSlerpSpeed * dt);

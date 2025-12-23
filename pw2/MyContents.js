@@ -691,7 +691,7 @@ class MyContents  {
                 this.submarine.traverse(child => {
                     let parent = child.parent;
                     while (parent) {
-                        if (parent.isBubbleGroup) return; // Ignora bolhas e seus filhos
+                        if (parent.isBubbleGroup) return;
                         parent = parent.parent;
                     }
                     if (child.isMesh && child.geometry && child.geometry.boundsTree) {
@@ -703,17 +703,25 @@ class MyContents  {
                 });
             }
 
-            // Add shark helpers
+        // Add shark helpers
         if (this.shark) {
-                this.shark.traverse(child => {
-                    if (child.isMesh && child.geometry && child.geometry.boundsTree) {
-                        const helper = new MeshBVHHelper(child, 8);
-                        helper.color.set(0xff0000); // Red for shark (same as submarine)
-                        this.app.scene.add(helper);
-                        this.submarineHelpers.push(helper);
-                    }
-                });
-            }
+        if (this.shark.colliderMesh) {
+             const helper = new MeshBVHHelper(this.shark.colliderMesh, 8);
+             helper.color.set(0xff0000);
+             this.app.scene.add(helper);
+             this.submarineHelpers.push(helper);
+        } 
+        else {
+            this.shark.traverse(child => {
+                if (child.name === 'SharkCollider' && child.geometry.boundsTree) {
+                    const helper = new MeshBVHHelper(child, 8);
+                    helper.color.set(0xff0000);
+                    this.app.scene.add(helper);
+                    this.submarineHelpers.push(helper);
+                }
+            });
+        }
+    }
         }
     }
 
