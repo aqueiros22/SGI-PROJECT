@@ -483,6 +483,11 @@ class MyContents  {
         const shark = new MyShark();
         const sharkPath = generateSharkPath(new THREE.Vector3(0, 3, 0), 10.0, 96, 40, 4);
         shark.setPath(sharkPath, true, now);
+        shark.traverse(child => {
+            if (child.isMesh && child.geometry && !child.geometry.boundsTree) {
+                child.geometry.computeBoundsTree();
+            }
+        });
         this.app.scene.add(shark);
         this.shark = shark;
 
@@ -684,6 +689,11 @@ class MyContents  {
             // Add submarine helpers
             if (this.submarine) {
                 this.submarine.traverse(child => {
+                    let parent = child.parent;
+                    while (parent) {
+                        if (parent.isBubbleGroup) return; // Ignora bolhas e seus filhos
+                        parent = parent.parent;
+                    }
                     if (child.isMesh && child.geometry && child.geometry.boundsTree) {
                         const helper = new MeshBVHHelper(child, 8);
                         helper.color.set(0xff0000); // Red for submarine
@@ -694,11 +704,11 @@ class MyContents  {
             }
 
             // Add shark helpers
-            if (this.shark) {
+        if (this.shark) {
                 this.shark.traverse(child => {
                     if (child.isMesh && child.geometry && child.geometry.boundsTree) {
                         const helper = new MeshBVHHelper(child, 8);
-                        helper.color.set(0xff0000); // Red for shark
+                        helper.color.set(0xff0000); // Red for shark (same as submarine)
                         this.app.scene.add(helper);
                         this.submarineHelpers.push(helper);
                     }

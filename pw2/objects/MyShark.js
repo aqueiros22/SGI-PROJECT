@@ -9,9 +9,7 @@ class MyShark extends THREE.Object3D {
         super();
         const {
             scale = 1.8,
-            modelPath = 'models/Shark.glb',
-            headingFix = 0,
-            autoCenter = true
+            modelPath = 'models/Shark.glb'
 
         } = params;
 
@@ -19,8 +17,6 @@ class MyShark extends THREE.Object3D {
         this.isLoaded = false;
         this.mixer = null; // For animations if they exist
         this.animations = [];
-        this.headingFix = headingFix;
-        this.autoCenter = autoCenter;
         this.swimSpeed = 1;     // speed factor
         this.forwardSpeed = 1;      // units per second
 
@@ -68,18 +64,6 @@ class MyShark extends THREE.Object3D {
                 } catch(e) {}
             }
         });
-
-        try {
-            if (this.autoCenter) {
-                if (isFinite(center.x) && isFinite(center.y) && isFinite(center.z)) {
-                    model.position.sub(center);
-                }
-            }
-        } catch (e) { /* ignore */ }
-
-        if (typeof this.headingFix === 'number' && isFinite(this.headingFix)) {
-            model.rotation.y += this.headingFix;
-        }
 
         this.add(model);
         this.model = model;

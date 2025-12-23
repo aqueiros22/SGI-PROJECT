@@ -16,6 +16,7 @@ class MyBubbleGroup extends THREE.Object3D {
    */
   constructor(o = {}) {
     super();
+    this.isBubbleGroup = true;
     const count         = o.count         ?? 8;
     const radiusRange   = o.radiusRange   ?? [0.02, 0.06];
     const spread        = o.spread        ?? { x: 0.2, y: 0.5, z: 0.2 };
