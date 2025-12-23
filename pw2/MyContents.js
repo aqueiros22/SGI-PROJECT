@@ -580,7 +580,7 @@ class MyContents  {
 
         this.buildSeafloor()
 
-        // Marine snow across the scene (mais denso e vis eivel)
+        // Marine snow across the scene
         this.marineSnow = new MyMarineSnow({
             count: 2200,
             areaX: 70,
