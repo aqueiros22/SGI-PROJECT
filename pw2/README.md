@@ -71,4 +71,4 @@ A shipwrecked boat model downloaded from Meshy.ai.
 
 ### Distribution of Work:
 
-The work was divided equally (50/50) between both group members. Since there were only two of us, it was easier to coordinate and share responsibilities. Both members contributed to all aspects of the project, ensuring that each part was developed collaboratively and with equal effort.
+The work was divided equally (50/50) between the two group members. Since there were only two of us, coordinating and sharing responsibilities was easier. Both members contributed to all aspects of the project, ensuring that each part was developed collaboratively and with equal effort.
