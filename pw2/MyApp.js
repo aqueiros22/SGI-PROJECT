@@ -191,8 +191,8 @@ class MyApp  {
         this.cameras['Submarine'] = underwater
 
         // Fixed aquarium view (estática, mais afastada)
-        const fixed = new THREE.PerspectiveCamera( 70, aspect, 0.1, 1000 )
-        fixed.position.set(10, 10, 0)
+        const fixed = new THREE.PerspectiveCamera( 70, aspect, 0.3, 2000 )
+        fixed.position.set(0, 10, 20)
         fixed.lookAt(0,0,0)
         this.cameras['Fixed'] = fixed
 
@@ -205,12 +205,15 @@ class MyApp  {
         const far =  this.frustumSize
 
         const orthoLeft = new THREE.OrthographicCamera( left, right, top, bottom, near, far);
+        orthoLeft.zoom = 1.3
+        orthoLeft.updateProjectionMatrix()
         orthoLeft.up = new THREE.Vector3(0,1,0);
-        orthoLeft.position.set(-this.frustumSize /4,0,0) 
+        orthoLeft.position.set(-this.frustumSize /4,2,0) 
         orthoLeft.lookAt( new THREE.Vector3(0,0,0) );
         this.cameras['Left'] = orthoLeft
 
         const orthoTop = new THREE.OrthographicCamera( left, right, top, bottom, near, far);
+        orthoTop.zoom = 0.7
         orthoTop.up = new THREE.Vector3(0,0,1);
         orthoTop.position.set(0, this.frustumSize /4, 0) 
         orthoTop.lookAt( new THREE.Vector3(0,0,0) );
