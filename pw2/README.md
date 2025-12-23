@@ -22,4 +22,51 @@ An interactive 3D underwater scene featuring a controllable submarine exploring 
 - **Statue**: Downloaded from [Sketchfab](https://sketchfab.com/3d-models/underwater-statue-38a9a123c4b04ab0be4952528760bdfc)
 - **Shark**: Custom model created by the team in Blender
 
+## Screenshots
+
+**Submarine:**  
+The controllable submarine exploring the underwater environment.
+
+![submarine](./screenshots/image.png)
+
+**Shark:**  
+The custom Blender shark model patrolling the scene.
+
+![shark](./screenshots/image_1.png)
+
+**Rocks:**  
+Procedural terrain featuring underwater rocks.
+
+![rocks](./screenshots/image_2.png)
+
+**Corals:**  
+Colorful coral formations adding detail to the ocean floor.
+
+![corals](./screenshots/image_3.png)
+
+**Seaweeds:**  
+Animated seaweed swaying with underwater currents.
+
+![seaweeds](./screenshots/image_4.png)
+
+**Flock:**  
+A school of fish demonstrating boid flocking behavior.
+
+![flock](./screenshots/image_5.png)
+
+**Fish:**  
+Individual fish models swimming in the scene.
+
+![fishs](./screenshots/image_6.png)
+
+**Statue:**  
+An underwater statue model downloaded from Sketchfab.
+
+![statue](./screenshots/image_7.png)
+
+**Wreck Boat:**  
+A shipwrecked boat model downloaded from Meshy.ai.
+
+![wreck boat](./screenshots/image_8.png)
+
 ### Distribution of Work:
