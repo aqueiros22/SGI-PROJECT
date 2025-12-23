@@ -420,15 +420,16 @@ class MyContents  {
             return keyframes;
         }
 
-        // Path generator for shark
+        // Path generator for shark 
         function generateSharkPath(center, radius, points, duration, height) {
             const keyframes = [];
             for (let i = 0; i <= points; i++) {
-                const a = (i / points) * Math.PI * 2;
-                const x = center.x + Math.cos(a) * radius;
-                const z = center.z + Math.sin(a) * radius;
-                const y = center.y + Math.sin(a * 5) + height;
-                const t = (i / points) * duration;
+                const tNorm = i / points;
+                const theta = tNorm * Math.PI * 2;
+                const x = center.x + radius * Math.sin(theta);
+                const z = center.z + (radius * 0.5) * Math.sin(theta * 2);
+                const y = center.y + Math.sin(theta * 3) + height;
+                const t = tNorm * duration;
                 keyframes.push({ time: t, pos: [x, y, z] });
             }
             return keyframes;
@@ -491,7 +492,7 @@ class MyContents  {
 
         // Add Shark
         const shark = new MyShark();
-        const sharkPath = generateSharkPath(new THREE.Vector3(0, 3, 0), 12.5, 200, 40, 5);
+        const sharkPath = generateSharkPath(new THREE.Vector3(0, 3, 0), 10.0, 96, 40, 4);
         shark.setPath(sharkPath, true, now);
         this.app.scene.add(shark);
         this.shark = shark;
